@@ -1,0 +1,44 @@
+{
+  "seed": 42,
+  "target_ratios": {
+    "train": 0.7,
+    "val": 0.2,
+    "test": 0.1
+  },
+  "grouping_strategy": "sequence_prefix (zero cross-split video/experiment sequence leakage)",
+  "total_images": 1501,
+  "total_annotations": 8181,
+  "class_names": [
+    "litter"
+  ],
+  "splits": [
+    {
+      "split": "train",
+      "images": 1049,
+      "images_pct": 69.89,
+      "annotations": 5714,
+      "annotations_pct": 69.84,
+      "num_sequences": 21,
+      "sequences": "exp11, exp121, exp122, exp16, exp2, exp20, exp23, exp25, exp27, exp29, exp3, exp30, exp50, exp53, exp54, exp56, exp6, exp7, exp8, exp82, exp9"
+    },
+    {
+      "split": "val",
+      "images": 303,
+      "images_pct": 20.19,
+      "annotations": 1654,
+      "annotations_pct": 20.22,
+      "num_sequences": 7,
+      "sequences": "exp1, exp19, exp24, exp28, exp4, exp5, exp55"
+    },
+    {
+      "split": "test",
+      "images": 149,
+      "images_pct": 9.93,
+      "annotations": 813,
+      "annotations_pct": 9.94,
+      "num_sequences": 2,
+      "sequences": "exp14, exp18"
+    }
+  ],
+  "data_yaml": "D:\\Waste_Detection\\floating-garbage-detection\\configs\\data.yaml"
+}

@@ -1,0 +1,23 @@
+# Core Deep Learning & Vision
+torch>=2.0.0
+torchvision>=0.15.0
+ultralytics>=8.3.0
+opencv-python>=4.8.0
+Pillow>=10.0.0
+
+# Data Science & Visualization
+numpy>=1.24.0
+pandas>=2.0.0
+matplotlib>=3.7.0
+scikit-learn>=1.3.0
+PyYAML>=6.0
+
+# Utilities
+requests>=2.31.0
+tqdm>=4.66.0
+psutil>=5.9.0
+
+# Model Export & Edge Benchmarking (Phase 8)
+onnx>=1.15.0
+onnxruntime>=1.17.0
+onnxslim>=0.1.30

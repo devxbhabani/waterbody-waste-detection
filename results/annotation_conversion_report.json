@@ -1,0 +1,18 @@
+{
+  "input_dir": "D:\\Waste_Detection\\floating-garbage-detection\\dataset\\original",
+  "output_labels_dir": "D:\\Waste_Detection\\floating-garbage-detection\\dataset\\processed\\labels",
+  "class_names": [
+    "litter"
+  ],
+  "source_format": "YOLO_TXT",
+  "files_processed": 1501,
+  "files_skipped_no_image": 0,
+  "total_boxes_read": 8181,
+  "valid_boxes_written": 8181,
+  "clamped_boxes": 0,
+  "dropped_boxes": 0,
+  "dropped_details": [],
+  "class_counts": {
+    "0": 8181
+  }
+}

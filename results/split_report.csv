@@ -1,0 +1,4 @@
+split,images,images_pct,annotations,annotations_pct,num_sequences,sequences
+train,1049,69.89,5714,69.84,21,"exp11, exp121, exp122, exp16, exp2, exp20, exp23, exp25, exp27, exp29, exp3, exp30, exp50, exp53, exp54, exp56, exp6, exp7, exp8, exp82, exp9"
+val,303,20.19,1654,20.22,7,"exp1, exp19, exp24, exp28, exp4, exp5, exp55"
+test,149,9.93,813,9.94,2,"exp14, exp18"

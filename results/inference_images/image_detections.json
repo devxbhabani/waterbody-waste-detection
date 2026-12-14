@@ -1,0 +1,54 @@
+[
+  {
+    "image": "D:\\Waste_Detection\\floating-garbage-detection\\dataset\\test\\images\\exp18_pic203.jpg",
+    "inference_ms": 506.99,
+    "fps": 1.97,
+    "num_detections": 4,
+    "detections": [
+      {
+        "class_id": 0,
+        "class_name": "litter",
+        "confidence": 0.9441741704940796,
+        "bbox_xyxy": [
+          788.9842529296875,
+          231.3463134765625,
+          873.2091064453125,
+          289.4608154296875
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "litter",
+        "confidence": 0.8699211478233337,
+        "bbox_xyxy": [
+          314.18353271484375,
+          549.9012451171875,
+          387.2128601074219,
+          606.4352416992188
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "litter",
+        "confidence": 0.7497587203979492,
+        "bbox_xyxy": [
+          799.79736328125,
+          898.6895751953125,
+          849.932373046875,
+          958.8025512695312
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "litter",
+        "confidence": 0.666946291923523,
+        "bbox_xyxy": [
+          328.12701416015625,
+          387.6312561035156,
+          411.4563903808594,
+          435.7237243652344
+        ]
+      }
+    ]
+  }
+]

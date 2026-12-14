@@ -1,0 +1,37 @@
+{
+  "original_images_scanned": 1501,
+  "cleaned_images_count": 1501,
+  "cleaned_annotations_count": 8181,
+  "corrupted_removed_count": 0,
+  "exact_duplicates_removed_count": 0,
+  "empty_labels_skipped_count": 0,
+  "unique_sequences": 30,
+  "class_names": [
+    "litter"
+  ],
+  "class_distribution": [
+    {
+      "class_id": 0,
+      "class_name": "litter",
+      "object_count": 8181,
+      "image_count": 1501,
+      "mean_width_px": 78.35483317931794,
+      "mean_height_px": 76.78376884488449,
+      "min_area_px": 509.99447992320006,
+      "median_area_px": 4543.011919871999,
+      "max_area_px": 103249.21952010239
+    }
+  ],
+  "object_scale_distribution_at_640px": {
+    "medium (32^2-96^2)": 3388,
+    "small (<32^2)": 4745,
+    "large (>=96^2)": 48
+  },
+  "visualizations": {
+    "distribution_plot": "D:\\Waste_Detection\\floating-garbage-detection\\results\\visualizations\\class_and_bbox_distribution.png",
+    "sequence_plot": "D:\\Waste_Detection\\floating-garbage-detection\\results\\visualizations\\sequence_distribution.png",
+    "annotated_grid": "D:\\Waste_Detection\\floating-garbage-detection\\results\\visualizations\\annotated_samples_grid.png",
+    "annotated_samples_dir": "D:\\Waste_Detection\\floating-garbage-detection\\results\\visualizations\\samples"
+  },
+  "processed_dir": "D:\\Waste_Detection\\floating-garbage-detection\\dataset\\processed"
+}

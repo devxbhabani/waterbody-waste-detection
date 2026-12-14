@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaWatch — Floating Garbage Detection Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4faf6;
+      --surface: #ffffff;
+      --surface-soft: #eef7f1;
+      --border: #cfe7d7;
+      --green-900: #0b3b24;
+      --green-800: #14532d;
+      --green-700: #15803d;
+      --green-600: #16a34a;
+      --green-500: #22c55e;
+      --green-100: #dcfce7;
+      --green-50: #f0fdf4;
+      --text-main: #0f291e;
+      --text-muted: #4b6b5c;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --shadow: 0 6px 20px rgba(21, 128, 61, 0.08);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--green-700), var(--green-500));
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--green-900);
+    }
+
+    .brand p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--green-100);
+      color: var(--green-800);
+      border: 1px solid var(--border);
+    }
+
+    .pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-600);
+      animation: pulse 1.8s infinite;
+    }
+
+    .pill.paused {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: #fde047;
+    }
+
+    .pill.paused .dot {
+      background: #ca8a04;
+      animation: none;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+      gap: 20px;
+    }
+
+    @media (max-width: 1024px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--green-50);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--green-900);
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .card-body {
+      padding: 16px 18px;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--green-600);
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      margin-top: 6px;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--green-800);
+    }
+
+    .kpi-foot {
+      margin-top: 4px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Live Video Feed */
+    .feed-frame-wrap {
+      background: #0b2418;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #videoStream {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .feed-toolbar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 9px;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--green-800);
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--green-50);
+      border-color: var(--green-600);
+    }
+
+    button.primary {
+      background: var(--green-700);
+      color: #ffffff;
+      border-color: var(--green-700);
+    }
+
+    button.primary:hover {
+      background: var(--green-800);
+    }
+
+    /* Controls Sidebar */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--green-900);
+      margin-bottom: 6px;
+    }
+
+    .control-value {
+      color: var(--green-700);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--green-600);
+    }
+
+    select, input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-main);
+      font-size: 0.85rem;
+    }
+
+    select:focus, input[type="text"]:focus {
+      outline: 2px solid var(--green-500);
+      border-color: var(--green-600);
+    }
+
+    .source-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Detections Table & Chart */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--surface-soft);
+    }
+
+    th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--green-50);
+    }
+
+    .conf-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-100);
+      color: var(--green-800);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 110px;
+      background: var(--green-50);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    #sparkChart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .toast {
+      font-size: 0.8rem;
+      color: var(--green-800);
+      background: var(--green-100);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .toast.visible {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">AW</div>
+      <div>
+        <h1>AquaWatch — Floating Garbage Detection</h1>
+        <p>Real-Time Waterbody Litter Monitoring Dashboard (TUD-GV + YOLO11)</p>
+      </div>
+    </div>
+    <div class="status-strip">
+      <span id="livePill" class="pill"><span class="dot"></span> <span id="liveText">LIVE STREAM</span></span>
+      <span id="hwPill" class="pill">CPU: -- | RAM: --</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Current Litter Objects</div>
+        <div class="kpi-value" id="kpiCurrent">0</div>
+        <div class="kpi-foot" id="kpiFrameName">Frame: --</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Inference Speed</div>
+        <div class="kpi-value" id="kpiFps">0.0 FPS</div>
+        <div class="kpi-foot" id="kpiLatency">Latency: -- ms</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Session Detections</div>
+        <div class="kpi-value" id="kpiTotalDet">0</div>
+        <div class="kpi-foot" id="kpiFrames">Frames processed: 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Model</div>
+        <div class="kpi-value" id="kpiModel" style="font-size:1.1rem;word-break:break-word;">--</div>
+        <div class="kpi-foot" id="kpiDevice">Device: --</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Peak Frame Count</div>
+        <div class="kpi-value" id="kpiPeak">0</div>
+        <div class="kpi-foot">Max objects in one frame</div>
+      </div>
+    </section>
+
+    <!-- Left Column: Live Feed + Trend -->
+    <section class="stack">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Live Detection Feed</div>
+            <div class="card-subtitle" id="sourceLabel">Source: --</div>
+          </div>
+          <span id="toastMsg" class="toast"></span>
+        </div>
+        <div class="card-body">
+          <div class="feed-frame-wrap">
+            <img id="videoStream" src="/video_feed" alt="Live Floating Garbage Detection Stream" />
+          </div>
+          <div class="feed-toolbar">
+            <div class="btn-group">
+              <button id="pauseBtn" class="primary" onclick="togglePause()">Pause Feed</button>
+              <button onclick="takeSnapshot()">Save Snapshot</button>
+              <button onclick="switchPresetSource('test')">Test Dataset Feed</button>
+              <button onclick="switchPresetSource('0')">Webcam 0</button>
+            </div>
+            <div class="card-subtitle">MJPEG Stream &bull; Green Bounding Boxes</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Litter Count Trend (Recent Frames)</div>
+          <div class="card-subtitle">Auto-updating every 0.8s</div>
+        </div>
+        <div class="card-body">
+          <div class="chart-box">
+            <svg id="sparkChart" viewBox="0 0 600 94" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Controls & Detections Table -->
+    <aside class="stack">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Detection Controls</div>
+          <div class="card-subtitle">Live tuning</div>
+        </div>
+        <div class="card-body">
+          <div class="control-group">
+            <div class="control-label">
+              <span>Confidence Threshold</span>
+              <span class="control-value" id="confVal">0.50</span>
+            </div>
+            <input id="confSlider" type="range" min="0.05" max="0.95" step="0.05" value="0.50" oninput="onSliderInput()" onchange="pushConfig()" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>NMS IoU Threshold</span>
+              <span class="control-value" id="iouVal">0.45</span>
+            </div>
+            <input id="iouSlider" type="range" min="0.10" max="0.90" step="0.05" value="0.45" oninput="onSliderInput()" onchange="pushConfig()" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Model Weights</span></div>
+            <select id="modelSelect" onchange="changeModel()"></select>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label"><span>Custom Feed Source (0, video.mp4, or folder)</span></div>
+            <div class="source-row">
+              <input id="sourceInput" type="text" placeholder="e.g. 0 or dataset/test/images" />
+              <button class="primary" onclick="applyCustomSource()">Apply</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Current Frame Detections</div>
+          <div class="card-subtitle" id="detCountSubtitle">0 items</div>
+        </div>
+        <div class="card-body" style="padding:0; max-height:360px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Class</th>
+                <th>Confidence</th>
+                <th>Box (x1, y1, x2, y2)</th>
+              </tr>
+            </thead>
+            <tbody id="detTableBody">
+              <tr><td colspan="4" style="color:var(--text-muted);text-align:center;">Waiting for detections...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    let isPaused = false;
+    let initializedModels = false;
+
+    function showToast(msg) {
+      const el = document.getElementById("toastMsg");
+      el.textContent = msg;
+      el.classList.add("visible");
+      setTimeout(() => el.classList.remove("visible"), 3000);
+    }
+
+    function onSliderInput() {
+      document.getElementById("confVal").textContent = parseFloat(document.getElementById("confSlider").value).toFixed(2);
+      document.getElementById("iouVal").textContent = parseFloat(document.getElementById("iouSlider").value).toFixed(2);
+    }
+
+    async function postConfig(payload) {
+      const resp = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return resp.json();
+    }
+
+    async function pushConfig() {
+      const conf = parseFloat(document.getElementById("confSlider").value);
+      const iou = parseFloat(document.getElementById("iouSlider").value);
+      await postConfig({ conf, iou });
+      showToast(`Updated conf=${conf.toFixed(2)}, iou=${iou.toFixed(2)}`);
+    }
+
+    async function togglePause() {
+      isPaused = !isPaused;
+      await postConfig({ paused: isPaused });
+      updatePauseUI();
+    }
+
+    function updatePauseUI() {
+      const btn = document.getElementById("pauseBtn");
+      const pill = document.getElementById("livePill");
+      const text = document.getElementById("liveText");
+      if (isPaused) {
+        btn.textContent = "Resume Feed";
+        pill.classList.add("paused");
+        text.textContent = "PAUSED";
+      } else {
+        btn.textContent = "Pause Feed";
+        pill.classList.remove("paused");
+        text.textContent = "LIVE STREAM";
+      }
+    }
+
+    async function changeModel() {
+      const model = document.getElementById("modelSelect").value;
+      const res = await postConfig({ weights: model });
+      if (res.ok) {
+        showToast(`Loaded model: ${model}`);
+      } else {
+        showToast(`Error: ${res.error || "failed"}`);
+      }
+    }
+
+    async function switchPresetSource(src) {
+      document.getElementById("sourceInput").value = src;
+      const res = await postConfig({ source: src });
+      showToast(res.ok ? `Switched source to ${src}` : `Source error: ${res.error}`);
+    }
+
+    async function applyCustomSource() {
+      const src = document.getElementById("sourceInput").value.trim();
+      if (!src) return;
+      const res = await postConfig({ source: src });
+      showToast(res.ok ? `Switched source to ${src}` : `Source error: ${res.error}`);
+    }
+
+    async function takeSnapshot() {
+      const resp = await fetch("/api/snapshot", { method: "POST" });
+      const data = await resp.json();
+      showToast(data.ok ? `Saved: ${data.filename}` : `Snapshot failed: ${data.error}`);
+    }
+
+    function renderSparkline(history) {
+      const svg = document.getElementById("sparkChart");
+      if (!history || history.length < 2) {
+        svg.innerHTML = "";
+        return;
+      }
+      const w = 600, h = 94, pad = 8;
+      const maxVal = Math.max(5, ...history);
+      const pts = history.map((v, idx) => {
+        const x = pad + (idx / (history.length - 1)) * (w - 2 * pad);
+        const y = h - pad - (v / maxVal) * (h - 2 * pad);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const areaPts = `${pad},${h - pad} ${pts.join(" ")} ${w - pad},${h - pad}`;
+      svg.innerHTML = `
+        <polygon points="${areaPts}" fill="rgba(22, 163, 74, 0.16)" />
+        <polyline points="${pts.join(" ")}" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+      `;
+    }
+
+    async function refreshStats() {
+      try {
+        const resp = await fetch("/api/stats");
+        const data = await resp.json();
+
+        document.getElementById("kpiCurrent").textContent = data.current_count;
+        document.getElementById("kpiFrameName").textContent = `Frame: ${data.frame_label || "--"}`;
+        document.getElementById("kpiFps").textContent = `${data.fps.toFixed(1)} FPS`;
+        document.getElementById("kpiLatency").textContent = `Latency: ${data.latency_ms.toFixed(1)} ms`;
+        document.getElementById("kpiTotalDet").textContent = data.total_detections;
+        document.getElementById("kpiFrames").textContent = `Frames processed: ${data.frames_processed}`;
+        document.getElementById("kpiModel").textContent = data.active_model_name;
+        document.getElementById("kpiDevice").textContent = `Device: ${data.device}`;
+        document.getElementById("kpiPeak").textContent = data.peak_count;
+        document.getElementById("sourceLabel").textContent = `Source: ${data.source_display}`;
+
+        const tempStr = data.pi_temp_c !== null ? ` | Temp: ${data.pi_temp_c}°C` : "";
+        document.getElementById("hwPill").textContent = `CPU: ${data.cpu_pct}% | RAM: ${data.ram_pct}%${tempStr}`;
+
+        isPaused = !!data.paused;
+        updatePauseUI();
+
+        if (!initializedModels && Array.isArray(data.available_models)) {
+          const sel = document.getElementById("modelSelect");
+          sel.innerHTML = "";
+          data.available_models.forEach((m) => {
+            const opt = document.createElement("option");
+            opt.value = m;
+            opt.textContent = m;
+            if (m === data.active_model_name) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          initializedModels = true;
+        }
+
+        // Sync sliders if not actively dragged
+        const confSlider = document.getElementById("confSlider");
+        const iouSlider = document.getElementById("iouSlider");
+        if (document.activeElement !== confSlider) {
+          confSlider.value = data.conf;
+          document.getElementById("confVal").textContent = Number(data.conf).toFixed(2);
+        }
+        if (document.activeElement !== iouSlider) {
+          iouSlider.value = data.iou;
+          document.getElementById("iouVal").textContent = Number(data.iou).toFixed(2);
+        }
+
+        // Detections table
+        const tbody = document.getElementById("detTableBody");
+        const dets = data.detections || [];
+        document.getElementById("detCountSubtitle").textContent = `${dets.length} item${dets.length === 1 ? "" : "s"}`;
+        if (dets.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);text-align:center;">No floating litter above threshold</td></tr>';
+        } else {
+          tbody.innerHTML = dets.map((d, idx) => {
+            const box = d.bbox_xyxy.map(v => Math.round(v)).join(", ");
+            return `<tr>
+              <td>${idx + 1}</td>
+              <td><strong>${d.class_name}</strong></td>
+              <td><span class="conf-badge">${(d.confidence * 100).toFixed(1)}%</span></td>
+              <td style="font-variant-numeric:tabular-nums;">[${box}]</td>
+            </tr>`;
+          }).join("");
+        }
+
+        renderSparkline(data.count_history || []);
+      } catch (err) {
+        console.error("Stats poll error:", err);
+      }
+    }
+
+    refreshStats();
+    setInterval(refreshStats, 800);
+  </script>
+</body>
+</html>

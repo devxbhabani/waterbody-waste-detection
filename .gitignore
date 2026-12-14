@@ -1,0 +1,25 @@
+# Large dataset files (download via: python scripts/download_dataset.py)
+dataset/
+
+# Training run checkpoints & logs (actively generated during training)
+runs/
+
+# Base pretrained COCO weights (auto-downloaded by Ultralytics)
+models/yolo11n.pt
+models/yolo11s.pt
+
+# Runtime user snapshots
+results/dashboard_snapshots/
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/

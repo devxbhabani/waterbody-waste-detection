@@ -1,0 +1,145 @@
+{
+  "weights_evaluated": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best.pt",
+  "model_size_mb": 15.3,
+  "parameters": 2590035,
+  "test_metrics": {
+    "precision": 0.9014,
+    "recall": 0.7425,
+    "f1_score": 0.8143,
+    "mAP50": 0.7993,
+    "mAP50_95": 0.4984
+  },
+  "per_class_metrics": [
+    {
+      "class_id": 0,
+      "class_name": "litter",
+      "precision": 0.9014,
+      "recall": 0.7425,
+      "f1_score": 0.8143,
+      "mAP50": 0.7993,
+      "mAP50_95": 0.4984
+    }
+  ],
+  "ultralytics_speed_ms": {
+    "preprocess": 1.93,
+    "inference": 190.36,
+    "loss": 0.0,
+    "postprocess": 3.85
+  },
+  "error_and_speed_analysis": {
+    "test_images_evaluated": 149,
+    "conf_threshold": 0.25,
+    "iou_threshold": 0.45,
+    "mean_inference_ms": 301.35,
+    "fps": 3.32,
+    "at_conf_counts": {
+      "TP": 632,
+      "FP": 211,
+      "FN": 181
+    },
+    "scale_stratified_recall": {
+      "small (<32^2 at 640px)": {
+        "gt": 633,
+        "tp": 466,
+        "fn": 167,
+        "recall": 0.7362
+      },
+      "medium (32^2-96^2 at 640px)": {
+        "gt": 180,
+        "tp": 166,
+        "fn": 14,
+        "recall": 0.9222
+      },
+      "large (>=96^2 at 640px)": {
+        "gt": 0,
+        "tp": 0,
+        "fn": 0,
+        "recall": null
+      }
+    },
+    "hardest_test_images": [
+      {
+        "filename": "exp18_pic418.jpg",
+        "gt_count": 11,
+        "pred_count": 13,
+        "tp": 8,
+        "fp": 5,
+        "fn": 3
+      },
+      {
+        "filename": "exp14_pic348.jpg",
+        "gt_count": 7,
+        "pred_count": 8,
+        "tp": 4,
+        "fp": 4,
+        "fn": 3
+      },
+      {
+        "filename": "exp14_pic351.jpg",
+        "gt_count": 7,
+        "pred_count": 5,
+        "tp": 3,
+        "fp": 2,
+        "fn": 4
+      },
+      {
+        "filename": "exp18_pic220.jpg",
+        "gt_count": 5,
+        "pred_count": 7,
+        "tp": 3,
+        "fp": 4,
+        "fn": 2
+      },
+      {
+        "filename": "exp18_pic313.jpg",
+        "gt_count": 8,
+        "pred_count": 6,
+        "tp": 4,
+        "fp": 2,
+        "fn": 4
+      },
+      {
+        "filename": "exp18_pic360.jpg",
+        "gt_count": 7,
+        "pred_count": 7,
+        "tp": 4,
+        "fp": 3,
+        "fn": 3
+      },
+      {
+        "filename": "exp14_pic347.jpg",
+        "gt_count": 7,
+        "pred_count": 9,
+        "tp": 5,
+        "fp": 4,
+        "fn": 2
+      },
+      {
+        "filename": "exp18_pic322.jpg",
+        "gt_count": 8,
+        "pred_count": 10,
+        "tp": 6,
+        "fp": 4,
+        "fn": 2
+      },
+      {
+        "filename": "exp18_pic413.jpg",
+        "gt_count": 11,
+        "pred_count": 9,
+        "tp": 7,
+        "fp": 2,
+        "fn": 4
+      },
+      {
+        "filename": "exp14_pic210.jpg",
+        "gt_count": 4,
+        "pred_count": 7,
+        "tp": 3,
+        "fp": 4,
+        "fn": 1
+      }
+    ],
+    "sample_predictions_grid": "D:\\Waste_Detection\\floating-garbage-detection\\results\\evaluation\\sample_predictions_grid.png"
+  },
+  "evaluation_dir": "D:\\Waste_Detection\\floating-garbage-detection\\results\\evaluation"
+}

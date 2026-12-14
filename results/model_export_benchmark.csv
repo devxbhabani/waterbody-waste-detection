@@ -1,0 +1,5 @@
+variant,path,size_mb,mean_latency_ms,p95_latency_ms,fps,precision,recall,mAP50,mAP50_95
+PyTorch (.pt original),D:\Waste_Detection\floating-garbage-detection\models\best.pt,15.3,289.49,455.04,3.45,0.9014,0.7425,0.7993,0.4984
+PyTorch (.pt stripped),D:\Waste_Detection\floating-garbage-detection\models\best_inference.pt,5.22,278.71,392.5,3.59,,,,
+ONNX FP32,D:\Waste_Detection\floating-garbage-detection\models\best.onnx,10.11,122.64,161.03,8.15,0.8655,0.7368,0.7959,0.5056
+ONNX INT8 (dynamic),D:\Waste_Detection\floating-garbage-detection\models\best_int8.onnx,2.87,177.07,230.82,5.65,0.8608,0.7208,0.8004,0.5118

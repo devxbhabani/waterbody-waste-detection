@@ -1,0 +1,63 @@
+{
+  "cuda_available": false,
+  "benchmark_device": "cpu",
+  "benchmark_images_count": 30,
+  "exported_models": {
+    "original_pt": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best.pt",
+    "inference_pt": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best_inference.pt",
+    "onnx_fp32": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best.onnx",
+    "onnx_fp16": null,
+    "onnx_int8": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best_int8.onnx"
+  },
+  "benchmarks": [
+    {
+      "variant": "PyTorch (.pt original)",
+      "path": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best.pt",
+      "size_mb": 15.3,
+      "mean_latency_ms": 289.49,
+      "p95_latency_ms": 455.04,
+      "fps": 3.45,
+      "precision": 0.9014,
+      "recall": 0.7425,
+      "mAP50": 0.7993,
+      "mAP50_95": 0.4984
+    },
+    {
+      "variant": "PyTorch (.pt stripped)",
+      "path": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best_inference.pt",
+      "size_mb": 5.22,
+      "mean_latency_ms": 278.71,
+      "p95_latency_ms": 392.5,
+      "fps": 3.59,
+      "precision": null,
+      "recall": null,
+      "mAP50": null,
+      "mAP50_95": null
+    },
+    {
+      "variant": "ONNX FP32",
+      "path": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best.onnx",
+      "size_mb": 10.11,
+      "mean_latency_ms": 122.64,
+      "p95_latency_ms": 161.03,
+      "fps": 8.15,
+      "precision": 0.8655,
+      "recall": 0.7368,
+      "mAP50": 0.7959,
+      "mAP50_95": 0.5056
+    },
+    {
+      "variant": "ONNX INT8 (dynamic)",
+      "path": "D:\\Waste_Detection\\floating-garbage-detection\\models\\best_int8.onnx",
+      "size_mb": 2.87,
+      "mean_latency_ms": 177.07,
+      "p95_latency_ms": 230.82,
+      "fps": 5.65,
+      "precision": 0.8608,
+      "recall": 0.7208,
+      "mAP50": 0.8004,
+      "mAP50_95": 0.5118
+    }
+  ],
+  "benchmark_csv": "D:\\Waste_Detection\\floating-garbage-detection\\results\\model_export_benchmark.csv"
+}
