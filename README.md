@@ -32,7 +32,9 @@ floating-garbage-detection/
 │   ├── detect_video.py         # Video file inference with optional MP4 + JSON saving
 │   ├── webcam.py               # Real-time webcam detection (press 'q' to quit, 's' for snapshot)
 │   ├── dashboard.py            # Live web monitoring server (MJPEG feed + JSON telemetry API)
-│   └── dashboard.html          # White & green themed live detection dashboard UI
+│   ├── dashboard.html          # White & green themed live detection dashboard UI (Dashboard 1)
+│   ├── dashboard2.py           # Fleet & AI Control Center server (GPS, controls, health, impact)
+│   └── dashboard2.html         # White & green sidebar Control Center UI (Dashboard 2)
 ├── runs/                       # Ultralytics training and validation run artifacts
 ├── models/                     # Saved weights (best.pt, best_inference.pt, best.onnx, best_int8.onnx)
 ├── results/                    # Inspection, split, evaluation, and benchmark reports + plots
@@ -136,12 +138,24 @@ python inference/detect_video.py --source path/to/waterbody_video.mp4 --conf 0.5
 # Live webcam (press 'q' or ESC to quit, 's' to save a snapshot)
 python inference/webcam.py --camera-id 0 --conf 0.50 --iou 0.45 --save
 
-# Live White & Green Web Dashboard (open http://127.0.0.1:8050 in browser)
+# Live White & Green Web Dashboard 1 (open http://127.0.0.1:8050 in browser)
 python inference/dashboard.py --source test --weights models/best.onnx --conf 0.50 --port 8050
 # Or stream directly from webcam:
 python inference/dashboard.py --source 0 --weights models/best.onnx --conf 0.50 --port 8050
+
+# Live White & Green Fleet + AI Control Center — Dashboard 2 (open http://127.0.0.1:8051)
+# 1) Demo feed (cycles held-out test waterbody frames):
+python inference/dashboard2.py --source demo --weights models/best.onnx --conf 0.50 --port 8051
+# 2) Actual live camera feed (webcam / USB camera):
+python inference/dashboard2.py --source cam --weights models/best.onnx --conf 0.50 --port 8051
+# 3) Custom video file feed:
+python inference/dashboard2.py --source path/to/video.mp4 --weights models/best.onnx --conf 0.50 --port 8051
 ```
-The dashboard (`inference/dashboard.py` + `inference/dashboard.html`) requires no extra web framework and provides a **white & green monitoring UI** with live MJPEG bounding-box video, confidence/IoU sliders, model switching (`best.onnx`, `best_int8.onnx`, `best.pt`), detection count trend chart, per-object table, and one-click snapshots (`results/dashboard_snapshots/`). You can also pass `--weights models/best.onnx` to any inference script for faster CPU inference.
+Both dashboards require no extra web framework and provide a **white & green monitoring UI** with live MJPEG bounding-box video, confidence/IoU sliders, model switching (`best.onnx`, `best_int8.onnx`, `best.pt`), and one-click snapshots (`results/dashboard_snapshots/`).
+- **Dashboard 1 (`dashboard.py`)**: Compact stream + KPI + live detection table view.
+- **Dashboard 2 (`dashboard2.py`)**: Sidebar navigation (`Dashboard`, `Live AI Feed`, `Live Map`, `Analytics`, `Boat Control`, `Settings`), top 4 hero cards (Status, Real Host/External Battery, Session Litter Count, GPS Location), dual real-time Litter Count + FPS chart, interactive waterbody GPS & hotspot map, D-pad & mission controls (`POST /api/control`), live System Health, Environmental Impact gauge, and external hardware telemetry ingestion (`POST /api/telemetry`).
+
+You can also pass `--weights models/best.onnx` to any inference script for faster CPU inference.
 
 For deploying on a **Raspberry Pi 5**, see [README_RASPBERRY_PI_5.md](README_RASPBERRY_PI_5.md).
 

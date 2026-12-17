@@ -259,26 +259,31 @@ libcamerify python inference/webcam.py \
   --conf 0.50 --iou 0.45 --save
 ```
 
-### 4. Live White & Green Web Dashboard (Remote Browser Monitoring)
-Run the built-in **AquaWatch White & Green Dashboard** (`inference/dashboard.py`) on the Raspberry Pi 5 and view the live detection feed from any laptop or phone on the same Wi-Fi/LAN at `http://<PI_IP_ADDRESS>:8050`:
+### 4. Live White & Green Web Dashboards (Remote Browser Monitoring)
+Run either **Dashboard 1** (`inference/dashboard.py` on port `8050`) or **Dashboard 2 — Fleet & AI Control Center** (`inference/dashboard2.py` on port `8051`) on the Raspberry Pi 5 and view the live feed from any laptop or phone on the same Wi-Fi/LAN at `http://<PI_IP_ADDRESS>:8051`:
 
 ```bash
 # Find your Pi 5 LAN IP address:
 hostname -I
 
-# Stream test dataset slideshow on dashboard:
-python inference/dashboard.py --source test --weights models/best.onnx --host 0.0.0.0 --port 8050 --conf 0.50
+# Dashboard 2 (Control Center: Live AI Feed, GPS Map, Boat Controls, System Health, Impact):
+python inference/dashboard2.py --source test --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
 
-# Stream live USB webcam or USB drone receiver on dashboard:
+# Dashboard 2 with live USB webcam or USB drone receiver:
+python inference/dashboard2.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
+
+# Dashboard 2 with official Raspberry Pi CSI Camera:
+libcamerify python inference/dashboard2.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
+
+# (Optional) Compact Dashboard 1 on port 8050:
 python inference/dashboard.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8050 --conf 0.50
-
-# Stream live Raspberry Pi CSI Camera on dashboard:
-libcamerify python inference/dashboard.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8050 --conf 0.50
 ```
-Dashboard features:
-- Clean **white & green** monitoring interface with live MJPEG stream and green bounding boxes.
-- Live **Confidence** and **IoU** threshold sliders, model selector (`best.onnx`, `best_int8.onnx`, `best.pt`), pause/resume, and snapshot saving (`results/dashboard_snapshots/`).
-- Real-time KPI cards (current litter count, FPS, latency, session detections, peak count), recent count trend chart, and automatic **Raspberry Pi 5 SoC temperature (`°C`), CPU %, and RAM %** telemetry in the header.
+Dashboard 2 features:
+- Clean **white & green** sidebar layout with live MJPEG stream and green bounding boxes (no water quality section).
+- Real-time hero cards: Vessel/Feed Status, Battery/Power level, Session Litter Detected + estimated kg, and GPS coordinates (sync via **Browser GPS** button or stream from ESP32/Pixhawk to `POST /api/telemetry`).
+- Interactive **Live Location** map with zoom/pan, vessel trail, and automatic litter hotspot markers.
+- **Boat & Mission Controls** (directional D-pad, Start/Pause Mission, Return Home, optional `--control-webhook` forwarding via `POST /api/control`), live **System Health** (including **Raspberry Pi 5 SoC temperature `°C`, CPU %, and RAM %**), and **Environmental Impact** ring.
+- Live **Confidence** and **IoU** threshold sliders, model selector (`best.onnx`, `best_int8.onnx`, `best.pt`), and snapshot saving (`results/dashboard_snapshots/`).
 
 ---
 

@@ -171,8 +171,10 @@ class FeedController:
 
     def _resolve_source_path(self, source: str) -> tuple[str, Path | int]:
         s = source.strip()
-        if s.lower() == "test":
+        if s.lower() in {"test", "demo"}:
             return "folder", self.project_root / "dataset" / "test" / "images"
+        if s.lower() in {"cam", "webcam", "camera"}:
+            return "camera", 0
         if s.isdigit():
             return "camera", int(s)
         if s.lower().startswith("webcam:"):
@@ -311,10 +313,23 @@ class FeedController:
                 ok, jpg = cv2.imencode(".jpg", vis, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
                 if ok:
                     self._latest_jpeg = jpg.tobytes()
+                fps_snap = self._fps
+
+            self.on_frame_processed(label, detections, fps_snap, dt_ms)
 
             # Light pacing for static image slideshow mode so CPU stays cool
             if self._source_mode in {"image", "folder"}:
                 time.sleep(0.12)
+
+    def on_frame_processed(
+        self,
+        frame_label: str,
+        detections: list[dict[str, Any]],
+        fps: float,
+        latency_ms: float,
+    ) -> None:
+        """Hook for subclasses to record per-frame real-time telemetry."""
+        return
 
     def get_latest_jpeg(self) -> bytes | None:
         with self._lock:

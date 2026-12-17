@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaWatch — Smart Waterbody Litter Dashboard 2</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg: #f3faf5;
+      --surface: #ffffff;
+      --surface-soft: #eef8f1;
+      --border: #cbe6d4;
+      --green-950: #062817;
+      --green-900: #0b3b24;
+      --green-800: #14532d;
+      --green-700: #15803d;
+      --green-600: #16a34a;
+      --green-500: #22c55e;
+      --green-200: #bbf7d0;
+      --green-100: #dcfce7;
+      --green-50: #f0fdf4;
+      --teal-600: #0d9488;
+      --amber-600: #d97706;
+      --amber-100: #fef3c7;
+      --text-main: #0f291e;
+      --text-muted: #4b6b5c;
+      --shadow: 0 8px 24px rgba(21, 128, 61, 0.08);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: 236px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      box-shadow: 4px 0 18px rgba(21, 128, 61, 0.04);
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--surface-soft);
+      margin-bottom: 16px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--green-700), var(--green-500));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 14px rgba(22, 163, 74, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: 1rem; font-weight: 800; color: var(--green-900); line-height: 1.2; }
+    .brand-sub { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; }
+
+    .nav-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      background: var(--green-50);
+      color: var(--green-800);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(90deg, var(--green-100), var(--green-50));
+      color: var(--green-800);
+      border-color: var(--border);
+      box-shadow: 0 2px 8px rgba(21, 128, 61, 0.08);
+    }
+
+    .nav-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .sidebar-footer {
+      padding: 14px 10px 6px;
+      border-top: 1px solid var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+    }
+
+    .eco-tagline {
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-style: italic;
+      color: var(--green-700);
+    }
+
+    .eco-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Main Workspace */
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left h1 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--green-900);
+    }
+
+    .topbar-left p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--green-100);
+      color: var(--green-800);
+      border: 1px solid var(--border);
+    }
+
+    .pill.warn {
+      background: var(--amber-100);
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-600);
+      animation: pulse 1.8s infinite;
+    }
+
+    .pill.warn .dot { background: var(--amber-600); animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .content {
+      padding: 20px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Views */
+    .view-section { display: none; flex-direction: column; gap: 18px; }
+    .view-section.active { display: flex; }
+
+    /* Top 4 Hero KPI Cards */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 1120px) { .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .hero-grid { grid-template-columns: 1fr; } .sidebar { display: none; } }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(180deg, var(--green-500), var(--green-700));
+    }
+
+    .hero-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--green-50);
+      border: 1px solid var(--border);
+      color: var(--green-700);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .hero-icon svg { width: 28px; height: 28px; }
+
+    .hero-meta { min-width: 0; flex: 1; }
+    .hero-label { font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .hero-value { font-size: 1.55rem; font-weight: 800; color: var(--green-900); line-height: 1.2; margin-top: 2px; }
+    .hero-value.green { color: var(--green-600); }
+    .hero-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .progress-track {
+      margin-top: 7px;
+      width: 100%;
+      height: 8px;
+      background: var(--green-100);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green-600), var(--green-500));
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .link-action {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--green-700);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .link-action:hover { text-decoration: underline; }
+
+    /* Generic Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 13px 18px;
+      background: var(--green-50);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title-wrap { display: flex; align-items: center; gap: 9px; }
+    .card-title-wrap svg { width: 18px; height: 18px; color: var(--green-700); }
+    .card-title { font-size: 0.94rem; font-weight: 800; color: var(--green-900); }
+    .card-body { padding: 16px 18px; flex: 1; }
+
+    /* Middle Grid */
+    .mid-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 1120px) { .mid-grid { grid-template-columns: 1fr; } }
+
+    .feed-box {
+      background: #0b2418;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .feed-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+    .feed-mini-stats {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .mini-stat {
+      background: var(--green-50);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .mini-stat .lbl { font-size: 0.7rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+    .mini-stat .val { font-size: 1rem; font-weight: 800; color: var(--green-800); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .chart-wrap {
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px 8px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .legend-items { display: flex; gap: 14px; align-items: center; font-weight: 600; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+    /* Live Map */
+    .map-container {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #e6f4ea;
+    }
+
+    .map-container.tall { height: 520px; }
+
+    canvas.map-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    canvas.map-canvas:active { cursor: grabbing; }
+
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 5;
+    }
+
+    .map-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--green-900);
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .map-btn:hover { background: var(--green-100); }
+
+    .map-badge {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      z-index: 600;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      color: var(--green-900);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .leaflet-map-div {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    .vessel-beacon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #16a34a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.32), 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Bottom 3 Cards */
+    .bot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 1120px) { .bot-grid { grid-template-columns: 1fr; } }
+
+    .control-layout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .dpad {
+      width: 138px;
+      height: 138px;
+      border-radius: 50%;
+      background: var(--green-50);
+      border: 2px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 8px;
+      gap: 4px;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .dpad-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--green-800);
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .dpad-btn:hover { background: var(--green-100); border-color: var(--green-600); }
+    .dpad-btn.center { background: var(--green-700); color: #fff; border-color: var(--green-700); border-radius: 50%; }
+
+    .mission-actions {
+      flex: 1;
+      min-width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    button.btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--green-800);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    button.btn:hover { background: var(--green-50); border-color: var(--green-600); }
+    button.btn.primary { background: var(--green-700); color: #fff; border-color: var(--green-700); }
+    button.btn.primary:hover { background: var(--green-800); }
+
+    /* System Health List */
+    .health-list { display: flex; flex-direction: column; gap: 10px; }
+    .health-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--green-50);
+      border: 1px solid var(--surface-soft);
+      font-size: 0.83rem;
+    }
+
+    .health-left { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--green-900); }
+    .health-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--green-600);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .health-status { font-weight: 700; color: var(--green-700); font-variant-numeric: tabular-nums; }
+
+    /* Environmental Impact */
+    .impact-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .ring-box { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .ring-num { font-size: 1.25rem; font-weight: 800; color: var(--green-800); }
+    .ring-lbl { font-size: 0.68rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+
+    .impact-stats { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .impact-item {
+      background: var(--green-50);
+      border: 1px solid var(--surface-soft);
+      border-radius: 9px;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+    }
+    .impact-item span { color: var(--text-muted); font-weight: 600; }
+    .impact-item strong { color: var(--green-800); font-variant-numeric: tabular-nums; }
+
+    /* Tables & Forms */
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--surface-soft); }
+    th { background: var(--green-50); color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .conf-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-100);
+      color: var(--green-800);
+      font-weight: 700;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 800px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 0.82rem; font-weight: 700; color: var(--green-900); display: flex; justify-content: space-between; }
+    input[type="text"], input[type="number"], select {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-main);
+      font-size: 0.85rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--green-600); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: var(--green-800);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand-box">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2C7 7 4 11 4 15a8 8 0 0 0 16 0c0-4-3-8-8-13z"/>
+            <path d="M12 10v9M9 14l3-2 3 2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">AquaWatch</div>
+          <div class="brand-sub">Eco Litter Monitor</div>
+        </div>
+      </div>
+
+      <ul class="nav-list">
+        <li>
+          <button class="nav-btn active" data-view="overview" onclick="switchView('overview')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            Dashboard
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="livefeed" onclick="switchView('livefeed')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            Live AI Feed
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="livemap" onclick="switchView('livemap')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Live Map
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="analytics" onclick="switchView('analytics')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            Analytics
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="controls" onclick="switchView('controls')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+            Boat Control
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="settings" onclick="switchView('settings')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Settings
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div class="sidebar-footer">
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="#16a34a">
+        <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/>
+      </svg>
+      <div class="eco-tagline">Cleaner Waters.</div>
+      <div class="eco-sub">YOLO11 Real-Time Telemetry</div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1>Floating Garbage Detection Control Center</h1>
+        <p id="topSubtitle">Model: -- &bull; Source: --</p>
+      </div>
+      <div class="topbar-pills">
+        <span id="streamPill" class="pill"><span class="dot"></span> <span id="streamPillText">LIVE</span></span>
+        <span id="sysPill" class="pill">CPU: --% | RAM: --%</span>
+        <span id="clockPill" class="pill">--:--:--</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- OVERVIEW VIEW (Dashboard 2 Layout) -->
+      <section id="view-overview" class="view-section active">
+        <!-- Top 4 Hero Cards -->
+        <div class="hero-grid">
+          <div class="hero-card">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20c2 0 3-1 4-1s2 1 4 1 3-1 4-1 2 1 4 1 3-1 4-1"/><path d="M4 17l-2-5h20l-2 5"/><path d="M12 12V4l5 4h-5"/></svg>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-label">Vessel / Feed Status</div>
+              <div class="hero-value green" id="heroStatus">Online</div>
+              <div class="hero-sub" id="heroStatusSub">Detecting Litter &bull; 0.0 FPS</div>
+            </div>
+          </div>
+
+          <div class="hero-card">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><rect x="5" y="10" width="9" height="4" fill="currentColor" stroke="none"/></svg>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-label">Power / Battery Level</div>
+              <div class="hero-value" id="heroBattery">--</div>
+              <div class="progress-track"><div id="heroBatteryBar" class="progress-fill"></div></div>
+              <div class="hero-sub" id="heroBatterySub">Checking host power...</div>
+            </div>
+          </div>
+
+          <div class="hero-card">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-label">Litter Detected (Session)</div>
+              <div class="hero-value" id="heroWaste">0 items</div>
+              <div class="hero-sub" id="heroWasteSub">Frame: 0 &bull; ~0.00 kg est.</div>
+            </div>
+          </div>
+
+          <div class="hero-card">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-label">GPS Location</div>
+              <div class="hero-value" id="heroGps" style="font-size:1.05rem;">Awaiting Fix</div>
+              <button class="link-action" onclick="requestBrowserGps()">Use Browser GPS &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Middle Grid: Left = Live AI Detection & Real-Time Trend (replaces Water Quality) | Right = Live Location Map -->
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+                <span class="card-title">Live AI Litter Detection &amp; Telemetry</span>
+              </div>
+              <span class="pill"><span class="dot"></span> Live</span>
+            </div>
+            <div class="card-body">
+              <div class="feed-box">
+                <img class="stream-img" src="/video_feed" alt="Live Detection Stream" />
+              </div>
+
+              <div class="feed-mini-stats">
+                <div class="mini-stat">
+                  <div class="lbl">Current Frame</div>
+                  <div class="val" id="miniCurrent">0</div>
+                </div>
+                <div class="mini-stat">
+                  <div class="lbl">Inference FPS</div>
+                  <div class="val" id="miniFps">0.0</div>
+                </div>
+                <div class="mini-stat">
+                  <div class="lbl">Latency</div>
+                  <div class="val" id="miniLatency">0 ms</div>
+                </div>
+                <div class="mini-stat">
+                  <div class="lbl">Peak Frame</div>
+                  <div class="val" id="miniPeak">0</div>
+                </div>
+              </div>
+
+              <div class="chart-wrap">
+                <div class="chart-legend">
+                  <div class="legend-items">
+                    <span><i class="legend-dot" style="background:#16a34a;"></i>Litter Count</span>
+                    <span><i class="legend-dot" style="background:#0d9488;"></i>FPS</span>
+                  </div>
+                  <span id="chartRangeLabel">Real-time window</span>
+                </div>
+                <svg id="mainChart" viewBox="0 0 640 120" style="width:100%;height:110px;display:block;"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span class="card-title">Live Location</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn" style="padding:4px 10px;font-size:0.75rem;" id="mapLayerBtn" onclick="toggleMapLayer()">Satellite</button>
+                <span class="pill" id="gpsStatusPill"><span class="dot"></span> <span id="gpsPillTxt">Ready</span></span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="map-container">
+                <div id="leafletMapOverview" class="leaflet-map-div"></div>
+                <canvas id="mapCanvasOverview" class="map-canvas" style="display:none;"></canvas>
+                <div class="map-controls" id="offlineControlsOverview" style="display:none;">
+                  <button class="map-btn" title="Zoom in" onclick="zoomMap(1.3)">+</button>
+                  <button class="map-btn" title="Zoom out" onclick="zoomMap(1/1.3)">&minus;</button>
+                  <button class="map-btn" title="Center" onclick="resetMapView()">&odot;</button>
+                </div>
+                <div class="map-badge" id="mapCoordBadge">Lat: -- | Lon: --</div>
+              </div>
+
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+                <span style="font-size:0.76rem;color:var(--text-muted);" id="hotspotCountText">Hotspots logged: 0</span>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn" onclick="requestBrowserGps()">Sync Browser GPS</button>
+                  <button class="btn" onclick="resetMapView()">Center</button>
+                  <button class="btn" onclick="switchView('livemap')">Expand Map</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom 3 Cards -->
+        <div class="bot-grid">
+          <!-- Boat Controls -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="card-title">Boat &amp; Mission Controls</span>
+              </div>
+              <span style="font-size:0.75rem;color:var(--text-muted);font-weight:700;" id="lastCmdBadge">Idle</span>
+            </div>
+            <div class="card-body">
+              <div class="control-layout">
+                <div class="dpad">
+                  <div></div>
+                  <button class="dpad-btn" title="Forward" onclick="sendControl('forward')">&uarr;</button>
+                  <div></div>
+                  <button class="dpad-btn" title="Turn Left" onclick="sendControl('left')">&larr;</button>
+                  <button class="dpad-btn center" title="Stop" onclick="sendControl('stop')">&#9632;</button>
+                  <button class="dpad-btn" title="Turn Right" onclick="sendControl('right')">&rarr;</button>
+                  <div></div>
+                  <button class="dpad-btn" title="Reverse" onclick="sendControl('backward')">&darr;</button>
+                  <div></div>
+                </div>
+                <div class="mission-actions">
+                  <button id="missionBtn" class="btn primary" onclick="toggleMission()">&#9654; Start Mission</button>
+                  <button id="pauseFeedBtn" class="btn" onclick="togglePauseFeed()">Pause Detection</button>
+                  <button class="btn" onclick="takeSnapshot()">Save Snapshot</button>
+                  <button class="btn" onclick="sendControl('return_home')">Return Home</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- System Health -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span class="card-title">System Health</span>
+              </div>
+              <span class="pill" id="healthAllPill"><span class="dot"></span> All Systems OK</span>
+            </div>
+            <div class="card-body">
+              <div class="health-list">
+                <div class="health-row">
+                  <div class="health-left"><span class="health-check">&#10003;</span> YOLO11 AI Engine</div>
+                  <span class="health-status" id="healthModel">Online</span>
+                </div>
+                <div class="health-row">
+                  <div class="health-left"><span class="health-check">&#10003;</span> Camera / Video Source</div>
+                  <span class="health-status" id="healthSource">Active</span>
+                </div>
+                <div class="health-row">
+                  <div class="health-left"><span class="health-check">&#10003;</span> Host CPU &amp; Memory</div>
+                  <span class="health-status" id="healthCompute">--</span>
+                </div>
+                <div class="health-row">
+                  <div class="health-left"><span class="health-check">&#10003;</span> Telemetry Link</div>
+                  <span class="health-status" id="healthTelemetry">Local API</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Environmental Impact -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/></svg>
+                <span class="card-title">Environmental Impact</span>
+              </div>
+              <span style="font-size:0.75rem;color:var(--green-700);font-weight:700;">Live Metrics</span>
+            </div>
+            <div class="card-body">
+              <div class="impact-wrap">
+                <div class="ring-box">
+                  <svg viewBox="0 0 100 100" width="112" height="112">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="#dcfce7" stroke-width="10"/>
+                    <circle id="impactRing" cx="50" cy="50" r="40" fill="none" stroke="#16a34a" stroke-width="10"
+                            stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                            transform="rotate(-90 50 50)"/>
+                  </svg>
+                  <div class="ring-center">
+                    <div class="ring-num" id="impactPct">0%</div>
+                    <div class="ring-lbl">Litter Rate</div>
+                  </div>
+                </div>
+                <div class="impact-stats">
+                  <div class="impact-item"><span>Frames Monitored</span><strong id="impactFrames">0</strong></div>
+                  <div class="impact-item"><span>Litter Detections</span><strong id="impactDetections">0</strong></div>
+                  <div class="impact-item"><span>Est. Mass Flagged</span><strong id="impactMass">0.00 kg</strong></div>
+                  <div class="impact-item"><span>Conf / IoU</span><strong id="impactThresh">0.50 / 0.45</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE FEED VIEW -->
+      <section id="view-livefeed" class="view-section">
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap"><span class="card-title">Full-Size AI Detection Stream</span></div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn primary" onclick="togglePauseFeed()">Pause / Resume</button>
+                <button class="btn" onclick="takeSnapshot()">Save Snapshot</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="feed-box"><img class="stream-img" src="/video_feed" alt="Live AI Feed" /></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-wrap"><span class="card-title">Current Frame Bounding Boxes</span></div>
+              <span class="pill" id="liveDetPill">0 objects</span>
+            </div>
+            <div class="card-body" style="padding:0;max-height:520px;overflow:auto;">
+              <table>
+                <thead><tr><th>#</th><th>Class</th><th>Conf</th><th>Box [x1, y1, x2, y2]</th></tr></thead>
+                <tbody id="detTableBody"><tr><td colspan="4" style="text-align:center;color:var(--text-muted);">Waiting for frame...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE MAP VIEW -->
+      <section id="view-livemap" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-wrap"><span class="card-title">Interactive Waterbody GPS &amp; Litter Hotspot Map</span></div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" id="mapLayerBtnFull" onclick="toggleMapLayer()">Satellite</button>
+              <button class="btn primary" onclick="requestBrowserGps()">Sync Browser GPS</button>
+              <button class="btn" onclick="resetMapView()">Center View</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="map-container tall">
+              <div id="leafletMapFull" class="leaflet-map-div"></div>
+              <canvas id="mapCanvasFull" class="map-canvas" style="display:none;"></canvas>
+              <div class="map-controls" id="offlineControlsFull" style="display:none;">
+                <button class="map-btn" onclick="zoomMap(1.3)">+</button>
+                <button class="map-btn" onclick="zoomMap(1/1.3)">&minus;</button>
+              </div>
+              <div class="map-badge" id="mapCoordBadgeFull">Lat: -- | Lon: --</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANALYTICS VIEW -->
+      <section id="view-analytics" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-wrap"><span class="card-title">Real-Time Detection &amp; Latency History</span></div>
+            <span class="pill" id="analyticsSamplesPill">0 samples</span>
+          </div>
+          <div class="card-body">
+            <svg id="analyticsChart" viewBox="0 0 900 220" style="width:100%;height:220px;display:block;"></svg>
+            <div style="margin-top:16px;max-height:300px;overflow:auto;">
+              <table>
+                <thead><tr><th>Time</th><th>Frame</th><th>Objects</th><th>FPS</th><th>Latency (ms)</th></tr></thead>
+                <tbody id="analyticsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOAT CONTROL VIEW -->
+      <section id="view-controls" class="view-section">
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-header"><div class="card-title-wrap"><span class="card-title">Manual Vessel &amp; Mission Control</span></div></div>
+            <div class="card-body">
+              <div class="control-layout">
+                <div class="dpad" style="width:180px;height:180px;">
+                  <div></div><button class="dpad-btn" onclick="sendControl('forward')">&uarr;</button><div></div>
+                  <button class="dpad-btn" onclick="sendControl('left')">&larr;</button>
+                  <button class="dpad-btn center" onclick="sendControl('stop')">STOP</button>
+                  <button class="dpad-btn" onclick="sendControl('right')">&rarr;</button>
+                  <div></div><button class="dpad-btn" onclick="sendControl('backward')">&darr;</button><div></div>
+                </div>
+                <div class="mission-actions">
+                  <button class="btn primary" onclick="toggleMission()">Toggle Autonomous Mission</button>
+                  <button class="btn" onclick="sendControl('return_home')">Return to Home Dock</button>
+                  <button class="btn" onclick="togglePauseFeed()">Toggle AI Detection Pause</button>
+                  <button class="btn" onclick="takeSnapshot()">Capture Evidence Snapshot</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title-wrap"><span class="card-title">Command Audit Log</span></div></div>
+            <div class="card-body" style="padding:0;max-height:300px;overflow:auto;">
+              <table>
+                <thead><tr><th>Timestamp</th><th>Command</th><th>Result</th></tr></thead>
+                <tbody id="cmdLogBody"><tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No commands sent yet</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="view-section">
+        <div class="card">
+          <div class="card-header"><div class="card-title-wrap"><span class="card-title">Model, Feed &amp; Telemetry Configuration</span></div></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div>
+                <div class="field">
+                  <label><span>Confidence Threshold</span><span id="confVal">0.50</span></label>
+                  <input id="confSlider" type="range" min="0.05" max="0.95" step="0.05" value="0.50" oninput="onSliderMove()" onchange="pushThresholdConfig()" />
+                </div>
+                <div class="field">
+                  <label><span>NMS IoU Threshold</span><span id="iouVal">0.45</span></label>
+                  <input id="iouSlider" type="range" min="0.10" max="0.90" step="0.05" value="0.45" oninput="onSliderMove()" onchange="pushThresholdConfig()" />
+                </div>
+                <div class="field">
+                  <label>Active Model Weights</label>
+                  <select id="modelSelect" onchange="changeModel()"></select>
+                </div>
+              </div>
+
+              <div>
+                <div class="field">
+                  <label>Video / Camera Source (<code>0</code>, <code>test</code>, video path, or folder)</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="sourceInput" type="text" placeholder="test or 0 or path/to/video.mp4" />
+                    <button class="btn primary" onclick="applySource()">Apply</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Manual GPS Coordinate Override (POST /api/telemetry)</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="latInput" type="number" step="0.0001" placeholder="Lat e.g. 22.5726" />
+                    <input id="lonInput" type="number" step="0.0001" placeholder="Lon e.g. 88.3639" />
+                    <button class="btn" onclick="pushManualGps()">Set GPS</button>
+                  </div>
+                </div>
+                <p style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">
+                  External ESP32 / Pixhawk / Raspberry Pi GPS nodes can stream JSON directly to <code>POST /api/telemetry</code>
+                  with <code>{lat, lon, battery_pct, esp32_online, speed_mps}</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let latestStats = null;
+    let mapZoom = 1.0;
+    let mapPanX = 0;
+    let mapPanY = 0;
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let modelsPopulated = false;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    function switchView(viewName) {
+      document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
+      document.getElementById(`view-${viewName}`).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.view === viewName);
+      });
+      setTimeout(() => {
+        if (leafletMaps.overview) leafletMaps.overview.invalidateSize();
+        if (leafletMaps.full) leafletMaps.full.invalidateSize();
+        if (latestStats) updateRealMap(latestStats);
+      }, 60);
+    }
+
+    function onSliderMove() {
+      document.getElementById("confVal").textContent = parseFloat(document.getElementById("confSlider").value).toFixed(2);
+      document.getElementById("iouVal").textContent = parseFloat(document.getElementById("iouSlider").value).toFixed(2);
+    }
+
+    async function postJson(url, payload) {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return r.json();
+    }
+
+    async function pushThresholdConfig() {
+      const conf = parseFloat(document.getElementById("confSlider").value);
+      const iou = parseFloat(document.getElementById("iouSlider").value);
+      await postJson("/api/config", { conf, iou });
+      showToast(`Thresholds updated: conf=${conf.toFixed(2)}, iou=${iou.toFixed(2)}`);
+    }
+
+    async function changeModel() {
+      const weights = document.getElementById("modelSelect").value;
+      const res = await postJson("/api/config", { weights });
+      showToast(res.ok ? `Loaded model: ${weights}` : `Model error: ${res.error}`);
+    }
+
+    async function applySource() {
+      const source = document.getElementById("sourceInput").value.trim();
+      if (!source) return;
+      const res = await postJson("/api/config", { source });
+      showToast(res.ok ? `Switched feed to: ${source}` : `Source error: ${res.error}`);
+    }
+
+    async function togglePauseFeed() {
+      const paused = !(latestStats && latestStats.paused);
+      await postJson("/api/config", { paused });
+      showToast(paused ? "Detection paused" : "Detection resumed");
+    }
+
+    async function toggleMission() {
+      const active = !(latestStats && latestStats.mission_active);
+      await sendControl(active ? "start_mission" : "pause_mission");
+    }
+
+    async function sendControl(cmd) {
+      const res = await postJson("/api/control", { command: cmd });
+      showToast(res.ok ? `Command sent: ${cmd}` : `Control error: ${res.error}`);
+    }
+
+    async function takeSnapshot() {
+      const res = await postJson("/api/snapshot", {});
+      showToast(res.ok ? `Snapshot saved: ${res.filename}` : `Snapshot failed: ${res.error}`);
+    }
+
+    let gpsWatchId = null;
+    function startBrowserGpsWatch(showErrors = false) {
+      if (!navigator.geolocation) {
+        if (showErrors) showToast("Browser geolocation unsupported");
+        return;
+      }
+      if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lon = Number(pos.coords.longitude.toFixed(6));
+          await postJson("/api/telemetry", { lat, lon, gps_source: "Browser GPS" });
+          if (showErrors) {
+            showToast(`Exact Browser GPS synced: ${lat}, ${lon}`);
+            showErrors = false;
+          }
+        },
+        (err) => {
+          if (showErrors) showToast(`Browser GPS unavailable (${err.message}); using host/IP location`);
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function requestBrowserGps() {
+      startBrowserGpsWatch(true);
+    }
+
+    async function pushManualGps() {
+      const lat = parseFloat(document.getElementById("latInput").value);
+      const lon = parseFloat(document.getElementById("lonInput").value);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        showToast("Enter valid latitude and longitude");
+        return;
+      }
+      await postJson("/api/telemetry", { lat, lon, gps_source: "Manual" });
+      showToast(`GPS set to ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+    }
+
+    // Real Leaflet Map State (with automatic offline canvas fallback)
+    let mapLayerMode = "satellite";
+    const leafletMaps = { overview: null, full: null };
+    const leafletLayers = { overview: {}, full: {} };
+    const leafletMarkers = { overview: null, full: null };
+    const leafletTracks = { overview: null, full: null };
+    const leafletHotspots = { overview: null, full: null };
+    let centeredOnce = false;
+
+    function initLeafletInstance(key, divId) {
+      if (typeof window.L === "undefined") return null;
+      if (leafletMaps[key]) return leafletMaps[key];
+
+      const map = L.map(divId, { zoomControl: true }).setView([20.5937, 78.9629], 5);
+      const satLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Esri World Imagery" }
+      );
+      const streetLayer = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 19, attribution: "&copy; OpenStreetMap" }
+      );
+      satLayer.addTo(map);
+
+      const beaconIcon = L.divIcon({
+        className: "",
+        html: '<div class="vessel-beacon"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      leafletMarkers[key] = L.marker([20.5937, 78.9629], { icon: beaconIcon }).addTo(map);
+      leafletTracks[key] = L.polyline([], { color: "#15803d", weight: 3, dashArray: "6 5" }).addTo(map);
+      leafletHotspots[key] = L.layerGroup().addTo(map);
+
+      leafletLayers[key] = { satellite: satLayer, street: streetLayer };
+      leafletMaps[key] = map;
+      return map;
+    }
+
+    function toggleMapLayer() {
+      mapLayerMode = mapLayerMode === "satellite" ? "street" : "satellite";
+      const label = mapLayerMode === "satellite" ? "Satellite" : "Street";
+      document.getElementById("mapLayerBtn").textContent = label;
+      document.getElementById("mapLayerBtnFull").textContent = label;
+      ["overview", "full"].forEach(k => {
+        const m = leafletMaps[k];
+        if (!m) return;
+        const layers = leafletLayers[k];
+        if (mapLayerMode === "satellite") {
+          m.removeLayer(layers.street);
+          layers.satellite.addTo(m);
+        } else {
+          m.removeLayer(layers.satellite);
+          layers.street.addTo(m);
+        }
+      });
+    }
+
+    function zoomMap(factor) {
+      mapZoom = Math.max(0.5, Math.min(6.0, mapZoom * factor));
+      if (latestStats) updateRealMap(latestStats);
+    }
+
+    function resetMapView() {
+      mapZoom = 1.0; mapPanX = 0; mapPanY = 0;
+      if (latestStats && latestStats.lat !== null && latestStats.lon !== null) {
+        ["overview", "full"].forEach(k => {
+          if (leafletMaps[k]) leafletMaps[k].setView([latestStats.lat, latestStats.lon], 15);
+        });
+      }
+      if (latestStats) updateRealMap(latestStats);
+    }
+
+    function updateRealMap(stats) {
+      const hasGps = stats.lat !== null && stats.lon !== null;
+      const canLeaflet = typeof window.L !== "undefined" && hasGps;
+
+      if (!canLeaflet) {
+        // Offline / pre-fix fallback canvas
+        ["Overview", "Full"].forEach(sfx => {
+          document.getElementById(`leafletMap${sfx}`).style.display = "none";
+          document.getElementById(`mapCanvas${sfx}`).style.display = "block";
+          document.getElementById(`offlineControls${sfx}`).style.display = "flex";
+        });
+        drawMapCanvas(stats);
+        return;
+      }
+
+      [
+        { key: "overview", sfx: "Overview", divId: "leafletMapOverview" },
+        { key: "full", sfx: "Full", divId: "leafletMapFull" },
+      ].forEach(({ key, sfx, divId }) => {
+        const mapDiv = document.getElementById(divId);
+        if (!mapDiv || mapDiv.offsetParent === null) return;
+        mapDiv.style.display = "block";
+        document.getElementById(`mapCanvas${sfx}`).style.display = "none";
+        document.getElementById(`offlineControls${sfx}`).style.display = "none";
+
+        const map = initLeafletInstance(key, divId);
+        if (!map) return;
+
+        const pos = [stats.lat, stats.lon];
+        leafletMarkers[key].setLatLng(pos).bindPopup(
+          `<strong>AquaWatch Monitor</strong><br>${stats.gps_location_label || ""}<br>Lat: ${stats.lat.toFixed(5)}, Lon: ${stats.lon.toFixed(5)}`
+        );
+
+        const trackPts = (stats.track_history || []).map(p => [p.lat, p.lon]);
+        leafletTracks[key].setLatLngs(trackPts);
+
+        leafletHotspots[key].clearLayers();
+        (stats.hotspot_points || []).forEach(hp => {
+          L.circleMarker([hp.lat, hp.lon], {
+            radius: 7,
+            color: "#15803d",
+            fillColor: "#22c55e",
+            fillOpacity: 0.75,
+            weight: 2,
+          })
+            .bindPopup(`<strong>Litter Detected: ${hp.count}</strong><br>Time: ${hp.time}`)
+            .addTo(leafletHotspots[key]);
+        });
+
+        if (!centeredOnce) {
+          const zoomLvl = stats.gps_priority >= 2 ? 16 : 13;
+          map.setView(pos, zoomLvl);
+        } else {
+          map.panTo(pos, { animate: false });
+        }
+      });
+
+      if (hasGps && !centeredOnce && (leafletMaps.overview || leafletMaps.full)) {
+        centeredOnce = true;
+      }
+    }
+
+    function attachMapDrag(canvas) {
+      canvas.addEventListener("mousedown", (e) => { isDragging = true; dragStart = { x: e.clientX - mapPanX, y: e.clientY - mapPanY }; });
+      window.addEventListener("mouseup", () => { isDragging = false; });
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        mapPanX = e.clientX - dragStart.x;
+        mapPanY = e.clientY - dragStart.y;
+        if (latestStats) drawMapCanvas(latestStats);
+      });
+    }
+    attachMapDrag(document.getElementById("mapCanvasOverview"));
+    attachMapDrag(document.getElementById("mapCanvasFull"));
+
+    function drawDualChart(svgId, series, w, h) {
+      const svg = document.getElementById(svgId);
+      if (!series || series.length < 2) { svg.innerHTML = ""; return; }
+      const padL = 30, padR = 12, padT = 10, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxCount = Math.max(5, ...series.map(s => s.count));
+      const maxFps = Math.max(5, ...series.map(s => s.fps));
+      const maxY = Math.max(maxCount, maxFps);
+
+      const mapPts = (key) => series.map((s, i) => {
+        const x = padL + (i / (series.length - 1)) * plotW;
+        const y = padT + plotH - (s[key] / maxY) * plotH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      const cPts = mapPts("count");
+      const fPts = mapPts("fps");
+      const areaPts = `${padL},${padT + plotH} ${cPts.join(" ")} ${padL + plotW},${padT + plotH}`;
+
+      const gridLines = [0, 0.5, 1].map(t => {
+        const y = (padT + plotH * (1 - t)).toFixed(1);
+        const val = Math.round(maxY * t);
+        return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e2f2e7" stroke-width="1"/>
+                <text x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end" font-size="9" fill="#4b6b5c">${val}</text>`;
+      }).join("");
+
+      const firstT = series[0].time || "";
+      const midT = series[Math.floor(series.length / 2)].time || "";
+      const lastT = series[series.length - 1].time || "";
+
+      svg.innerHTML = `
+        ${gridLines}
+        <polygon points="${areaPts}" fill="rgba(22, 163, 74, 0.14)" />
+        <polyline points="${fPts.join(" ")}" fill="none" stroke="#0d9488" stroke-width="2" stroke-dasharray="4 3" />
+        <polyline points="${cPts.join(" ")}" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linejoin="round" />
+        <text x="${padL}" y="${h - 5}" font-size="9" fill="#4b6b5c">${firstT}</text>
+        <text x="${padL + plotW / 2}" y="${h - 5}" text-anchor="middle" font-size="9" fill="#4b6b5c">${midT}</text>
+        <text x="${w - padR}" y="${h - 5}" text-anchor="end" font-size="9" fill="#4b6b5c">${lastT}</text>
+      `;
+    }
+
+    function drawMapCanvas(stats) {
+      ["mapCanvasOverview", "mapCanvasFull"].forEach(id => {
+        const canvas = document.getElementById(id);
+        if (!canvas || canvas.offsetParent === null) return;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+
+        // Soft eco topographic waterbody backdrop
+        ctx.fillStyle = "#eaf6ee";
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.translate(W / 2 + mapPanX, H / 2 + mapPanY);
+        ctx.scale(mapZoom, mapZoom);
+
+        // Coordinate grid
+        ctx.strokeStyle = "#cde6d6";
+        ctx.lineWidth = 1 / mapZoom;
+        for (let g = -600; g <= 600; g += 40) {
+          ctx.beginPath(); ctx.moveTo(g, -600); ctx.lineTo(g, 600); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-600, g); ctx.lineTo(600, g); ctx.stroke();
+        }
+
+        // Stylized waterbody basin polygon
+        ctx.fillStyle = "#bfe6d8";
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 2 / mapZoom;
+        ctx.beginPath();
+        ctx.moveTo(-190, -45);
+        ctx.bezierCurveTo(-150, -125, 60, -135, 175, -60);
+        ctx.bezierCurveTo(225, -10, 195, 105, 70, 115);
+        ctx.bezierCurveTo(-60, 125, -210, 75, -190, -45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const hasGps = stats.lat !== null && stats.lon !== null;
+        const track = stats.track_history || [];
+        const hotspots = stats.hotspot_points || [];
+        const baseLat = hasGps ? stats.lat : 0;
+        const baseLon = hasGps ? stats.lon : 0;
+        const scaleDeg = 18000;
+
+        // Track trail
+        if (track.length > 1 && hasGps) {
+          ctx.strokeStyle = "#15803d";
+          ctx.setLineDash([5 / mapZoom, 4 / mapZoom]);
+          ctx.lineWidth = 2 / mapZoom;
+          ctx.beginPath();
+          track.forEach((pt, idx) => {
+            const x = (pt.lon - baseLon) * scaleDeg;
+            const y = -(pt.lat - baseLat) * scaleDeg;
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Litter hotspots
+        hotspots.forEach(hp => {
+          const x = hasGps ? (hp.lon - baseLon) * scaleDeg : 0;
+          const y = hasGps ? -(hp.lat - baseLat) * scaleDeg : 0;
+          ctx.fillStyle = "rgba(22, 163, 74, 0.28)";
+          ctx.beginPath(); ctx.arc(x, y, 10 / mapZoom, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#15803d";
+          ctx.beginPath(); ctx.arc(x, y, 4 / mapZoom, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Current vessel / monitor beacon
+        ctx.fillStyle = "rgba(34, 197, 94, 0.2)";
+        ctx.beginPath(); ctx.arc(0, 0, 26 / mapZoom, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 2 / mapZoom;
+        ctx.beginPath(); ctx.arc(0, 0, 17 / mapZoom, 0, Math.PI * 2); ctx.stroke();
+
+        // Vessel icon triangle
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.moveTo(0, -11 / mapZoom);
+        ctx.lineTo(8 / mapZoom, 9 / mapZoom);
+        ctx.lineTo(0, 5 / mapZoom);
+        ctx.lineTo(-8 / mapZoom, 9 / mapZoom);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      });
+    }
+
+    async function pollStats() {
+      try {
+        const resp = await fetch("/api/stats");
+        const s = await resp.json();
+        latestStats = s;
+
+        // Topbar
+        document.getElementById("topSubtitle").textContent = `Model: ${s.active_model_name} • Source: ${s.source_display} • Frame: ${s.frame_label}`;
+        document.getElementById("clockPill").textContent = s.server_time || new Date().toLocaleTimeString();
+        const tempPart = s.pi_temp_c !== null ? ` | Temp: ${s.pi_temp_c}°C` : "";
+        document.getElementById("sysPill").textContent = `CPU: ${s.cpu_pct}% | RAM: ${s.ram_pct}%${tempPart}`;
+
+        const streamPill = document.getElementById("streamPill");
+        streamPill.classList.toggle("warn", !!s.paused);
+        document.getElementById("streamPillText").textContent = s.paused ? "PAUSED" : "LIVE";
+
+        // Hero 1: Status
+        const heroStatus = document.getElementById("heroStatus");
+        heroStatus.textContent = s.paused ? "Paused" : (s.mission_active ? "Mission Active" : "Online");
+        heroStatus.classList.toggle("green", !s.paused);
+        document.getElementById("heroStatusSub").textContent = `${s.paused ? "Standby" : "Detecting Litter"} • ${s.fps.toFixed(1)} FPS`;
+
+        // Hero 2: Battery / Power
+        if (s.battery_pct !== null && s.battery_pct !== undefined) {
+          document.getElementById("heroBattery").textContent = `${Math.round(s.battery_pct)}%`;
+          document.getElementById("heroBatteryBar").style.width = `${Math.min(100, Math.max(0, s.battery_pct))}%`;
+          document.getElementById("heroBatterySub").textContent = s.power_plugged ? "Charging / AC Connected" : "Running on Battery";
+        } else {
+          document.getElementById("heroBattery").textContent = "AC / USB-C";
+          document.getElementById("heroBatteryBar").style.width = "100%";
+          document.getElementById("heroBatterySub").textContent = `CPU Load ${s.cpu_pct}% • ${s.ram_used_gb}/${s.ram_total_gb} GB RAM`;
+        }
+
+        // Hero 3: Waste detected
+        const estKg = (s.total_detections * 0.045).toFixed(2);
+        document.getElementById("heroWaste").textContent = `${s.total_detections} items`;
+        document.getElementById("heroWasteSub").textContent = `Frame: ${s.current_count} • ~${estKg} kg est.`;
+
+        // Hero 4: GPS
+        if (s.lat !== null && s.lon !== null) {
+          const coordText = `${s.lat.toFixed(4)}°, ${s.lon.toFixed(4)}°`;
+          document.getElementById("heroGps").textContent = coordText;
+          const locDesc = s.gps_location_label || `${s.lat.toFixed(5)} | ${s.lon.toFixed(5)}`;
+          document.getElementById("mapCoordBadge").textContent = locDesc;
+          document.getElementById("mapCoordBadgeFull").textContent = locDesc;
+          document.getElementById("gpsPillTxt").textContent = s.gps_source || "GPS Live";
+        } else {
+          document.getElementById("heroGps").textContent = "No GPS Fix";
+          document.getElementById("mapCoordBadge").textContent = "Lat: -- | Lon: --";
+          document.getElementById("mapCoordBadgeFull").textContent = "Lat: -- | Lon: --";
+          document.getElementById("gpsPillTxt").textContent = "Awaiting GPS";
+        }
+        document.getElementById("hotspotCountText").textContent = `Hotspots logged: ${(s.hotspot_points || []).length}`;
+
+        // Mini stats
+        document.getElementById("miniCurrent").textContent = s.current_count;
+        document.getElementById("miniFps").textContent = s.fps.toFixed(1);
+        document.getElementById("miniLatency").textContent = `${s.latency_ms.toFixed(0)} ms`;
+        document.getElementById("miniPeak").textContent = s.peak_count;
+
+        // Charts
+        drawDualChart("mainChart", s.time_series, 640, 120);
+        drawDualChart("analyticsChart", s.time_series, 900, 220);
+
+        // Controls & Health
+        document.getElementById("lastCmdBadge").textContent = s.last_command || "Idle";
+        document.getElementById("missionBtn").textContent = s.mission_active ? "⏸ Pause Mission" : "▶ Start Mission";
+        document.getElementById("pauseFeedBtn").textContent = s.paused ? "Resume Detection" : "Pause Detection";
+
+        document.getElementById("healthModel").textContent = `Online (${s.active_model_name})`;
+        document.getElementById("healthSource").textContent = s.paused ? "Paused" : "Streaming";
+        document.getElementById("healthCompute").textContent = `${s.cpu_pct}% CPU | ${s.ram_pct}% RAM`;
+        document.getElementById("healthTelemetry").textContent = s.external_telemetry_active ? "External Live" : "Local API OK";
+
+        // Environmental Impact ring
+        const framesWithLitterPct = s.frames_processed > 0
+          ? Math.min(100, Math.round((s.frames_with_litter / s.frames_processed) * 100))
+          : 0;
+        const circumference = 251.2;
+        document.getElementById("impactRing").style.strokeDashoffset = (circumference * (1 - framesWithLitterPct / 100)).toFixed(1);
+        document.getElementById("impactPct").textContent = `${framesWithLitterPct}%`;
+        document.getElementById("impactFrames").textContent = s.frames_processed;
+        document.getElementById("impactDetections").textContent = s.total_detections;
+        document.getElementById("impactMass").textContent = `${estKg} kg`;
+        document.getElementById("impactThresh").textContent = `${Number(s.conf).toFixed(2)} / ${Number(s.iou).toFixed(2)}`;
+
+        // Populate models once
+        if (!modelsPopulated && Array.isArray(s.available_models)) {
+          const sel = document.getElementById("modelSelect");
+          sel.innerHTML = "";
+          s.available_models.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m; opt.textContent = m;
+            if (m === s.active_model_name) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          modelsPopulated = true;
+        }
+
+        // Sync sliders
+        const confSlider = document.getElementById("confSlider");
+        const iouSlider = document.getElementById("iouSlider");
+        if (document.activeElement !== confSlider) {
+          confSlider.value = s.conf;
+          document.getElementById("confVal").textContent = Number(s.conf).toFixed(2);
+        }
+        if (document.activeElement !== iouSlider) {
+          iouSlider.value = s.iou;
+          document.getElementById("iouVal").textContent = Number(s.iou).toFixed(2);
+        }
+
+        // Detections table
+        const dets = s.detections || [];
+        document.getElementById("liveDetPill").textContent = `${dets.length} objects`;
+        document.getElementById("detTableBody").innerHTML = dets.length === 0
+          ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No litter detected in frame</td></tr>'
+          : dets.map((d, i) => `<tr>
+              <td>${i + 1}</td>
+              <td><strong>${d.class_name}</strong></td>
+              <td><span class="conf-badge">${(d.confidence * 100).toFixed(1)}%</span></td>
+              <td>[${d.bbox_xyxy.map(v => Math.round(v)).join(", ")}]</td>
+            </tr>`).join("");
+
+        // Analytics table
+        const revSeries = [...(s.time_series || [])].reverse();
+        document.getElementById("analyticsSamplesPill").textContent = `${revSeries.length} samples`;
+        document.getElementById("analyticsTableBody").innerHTML = revSeries.slice(0, 30).map(r => `
+          <tr><td>${r.time}</td><td>${r.frame}</td><td><strong>${r.count}</strong></td><td>${r.fps.toFixed(1)}</td><td>${r.latency_ms.toFixed(1)}</td></tr>
+        `).join("");
+
+        // Command audit log
+        const logs = s.command_log || [];
+        if (logs.length > 0) {
+          document.getElementById("cmdLogBody").innerHTML = [...logs].reverse().map(l => `
+            <tr><td>${l.time}</td><td><strong>${l.command}</strong></td><td>${l.status}</td></tr>
+          `).join("");
+        }
+
+        updateRealMap(s);
+      } catch (err) {
+        console.error("Dashboard2 poll error:", err);
+      }
+    }
+
+    startBrowserGpsWatch(false);
+    pollStats();
+    setInterval(pollStats, 600);
+  </script>
+</body>
+</html>
