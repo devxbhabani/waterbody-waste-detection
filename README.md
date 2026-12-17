@@ -148,7 +148,9 @@ python inference/dashboard.py --source 0 --weights models/best.onnx --conf 0.50 
 python inference/dashboard2.py --source demo --weights models/best.onnx --conf 0.50 --port 8051
 # 2) Actual live camera feed (webcam / USB camera):
 python inference/dashboard2.py --source cam --weights models/best.onnx --conf 0.50 --port 8051
-# 3) Custom video file feed:
+# 3) ESP32-CAM live IP feed (just pass the ESP32 IP; auto-probes :81/stream, /stream, /capture):
+python inference/dashboard2.py --esp32-ip 192.168.1.45 --weights models/best.onnx --conf 0.50 --port 8051
+# 4) Custom video file feed:
 python inference/dashboard2.py --source path/to/video.mp4 --weights models/best.onnx --conf 0.50 --port 8051
 ```
 Both dashboards require no extra web framework and provide a **white & green monitoring UI** with live MJPEG bounding-box video, confidence/IoU sliders, model switching (`best.onnx`, `best_int8.onnx`, `best.pt`), and one-click snapshots (`results/dashboard_snapshots/`).

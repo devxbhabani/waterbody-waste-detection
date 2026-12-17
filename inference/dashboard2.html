@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AquaWatch — Smart Waterbody Litter Dashboard 2</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="/static/leaflet/leaflet.css" />
+  <script src="/static/leaflet/leaflet.js"></script>
   <style>
     :root {
       --bg: #f3faf5;
@@ -808,7 +808,7 @@
             </div>
             <div class="card-body">
               <div class="feed-box">
-                <img class="stream-img" src="/video_feed" alt="Live Detection Stream" />
+                <img id="overviewStreamImg" class="stream-img" src="/video_feed" alt="Live Detection Stream" />
               </div>
 
               <div class="feed-mini-stats">
@@ -990,7 +990,7 @@
               </div>
             </div>
             <div class="card-body">
-              <div class="feed-box"><img class="stream-img" src="/video_feed" alt="Live AI Feed" /></div>
+              <div class="feed-box"><img id="livefeedStreamImg" class="stream-img" src="" alt="Live AI Feed" /></div>
             </div>
           </div>
           <div class="card">
@@ -1110,9 +1110,16 @@
 
               <div>
                 <div class="field">
-                  <label>Video / Camera Source (<code>0</code>, <code>test</code>, video path, or folder)</label>
+                  <label>ESP32-CAM IP Address (Quick Connect)</label>
                   <div style="display:flex;gap:8px;">
-                    <input id="sourceInput" type="text" placeholder="test or 0 or path/to/video.mp4" />
+                    <input id="esp32Input" type="text" placeholder="e.g. 192.168.1.45" />
+                    <button class="btn primary" onclick="connectEsp32()">Connect ESP32</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Video / Camera Source (<code>cam</code>, <code>demo</code>, ESP32 IP, or video path)</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="sourceInput" type="text" placeholder="demo or cam or 192.168.1.45" />
                     <button class="btn primary" onclick="applySource()">Apply</button>
                   </div>
                 </div>
@@ -1154,12 +1161,69 @@
       setTimeout(() => t.classList.remove("show"), 2800);
     }
 
+    let activeViewName = "overview";
+    let useSnapshotFallback = false;
+    let snapshotTimer = null;
+
+    function attachStreamWatchdog(imgEl) {
+      if (!imgEl) return;
+      imgEl.onerror = () => {
+        if (!useSnapshotFallback) {
+          useSnapshotFallback = true;
+          startSnapshotFeedLoop();
+        }
+      };
+    }
+
+    function startSnapshotFeedLoop() {
+      if (snapshotTimer) clearTimeout(snapshotTimer);
+      const target = activeViewName === "livefeed"
+        ? document.getElementById("livefeedStreamImg")
+        : document.getElementById("overviewStreamImg");
+      if (!target) return;
+      target.onload = () => {
+        snapshotTimer = setTimeout(startSnapshotFeedLoop, 90);
+      };
+      target.src = `/frame.jpg?t=${Date.now()}`;
+    }
+
+    function activateStreamForView(viewName) {
+      activeViewName = viewName;
+      const ov = document.getElementById("overviewStreamImg");
+      const lf = document.getElementById("livefeedStreamImg");
+      if (useSnapshotFallback) {
+        if (ov) ov.src = "";
+        if (lf) lf.src = "";
+        startSnapshotFeedLoop();
+        return;
+      }
+      if (viewName === "overview") {
+        if (lf) lf.src = "";
+        if (ov && !ov.getAttribute("src")) ov.src = `/video_feed?v=${Date.now()}`;
+      } else if (viewName === "livefeed") {
+        if (ov) ov.src = "";
+        if (lf && !lf.getAttribute("src")) lf.src = `/video_feed?v=${Date.now()}`;
+      }
+    }
+
+    // Fallback automatically to /frame.jpg loop if /video_feed fails to paint first frame within 2.5s
+    setTimeout(() => {
+      const ov = document.getElementById("overviewStreamImg");
+      if (activeViewName === "overview" && ov && ov.naturalWidth === 0 && !useSnapshotFallback) {
+        useSnapshotFallback = true;
+        startSnapshotFeedLoop();
+      }
+    }, 2500);
+    attachStreamWatchdog(document.getElementById("overviewStreamImg"));
+    attachStreamWatchdog(document.getElementById("livefeedStreamImg"));
+
     function switchView(viewName) {
       document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
       document.getElementById(`view-${viewName}`).classList.add("active");
       document.querySelectorAll(".nav-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.view === viewName);
       });
+      activateStreamForView(viewName);
       setTimeout(() => {
         if (leafletMaps.overview) leafletMaps.overview.invalidateSize();
         if (leafletMaps.full) leafletMaps.full.invalidateSize();
@@ -1199,6 +1263,16 @@
       if (!source) return;
       const res = await postJson("/api/config", { source });
       showToast(res.ok ? `Switched feed to: ${source}` : `Source error: ${res.error}`);
+    }
+
+    async function connectEsp32() {
+      const ip = document.getElementById("esp32Input").value.trim();
+      if (!ip) return;
+      const source = ip.toLowerCase().startsWith("http") || ip.toLowerCase().startsWith("esp32:")
+        ? ip
+        : `esp32:${ip}`;
+      const res = await postJson("/api/config", { source });
+      showToast(res.ok ? `Connecting to ESP32-CAM at ${ip}...` : `ESP32 error: ${res.error}`);
     }
 
     async function togglePauseFeed() {

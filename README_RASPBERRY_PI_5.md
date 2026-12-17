@@ -270,7 +270,10 @@ hostname -I
 python inference/dashboard2.py --source test --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
 
 # Dashboard 2 with live USB webcam or USB drone receiver:
-python inference/dashboard2.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
+python inference/dashboard2.py --source cam --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
+
+# Dashboard 2 with ESP32-CAM IP feed (replace with your ESP32-CAM IP):
+python inference/dashboard2.py --esp32-ip 192.168.1.45 --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50
 
 # Dashboard 2 with official Raspberry Pi CSI Camera:
 libcamerify python inference/dashboard2.py --source 0 --weights models/best.onnx --host 0.0.0.0 --port 8051 --conf 0.50

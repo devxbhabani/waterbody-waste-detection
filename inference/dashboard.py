@@ -19,8 +19,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import logging
+import platform
 import sys
 import threading
 import time
@@ -34,6 +36,7 @@ from typing import Any
 import cv2
 import numpy as np
 import psutil
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from utils import extract_detections, load_detector, resolve_default_weights
@@ -107,6 +110,174 @@ def draw_eco_overlay(
     return vis
 
 
+def is_ip_or_url(value: str) -> bool:
+    """Return True if value looks like an IPv4 address, host:port, or HTTP/RTSP stream URL."""
+    s = value.strip()
+    if s.lower().startswith(("http://", "https://", "rtsp://", "esp32:")):
+        return True
+    host = s.split("/", 1)[0].split(":", 1)[0]
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+class ESP32CamCapture:
+    """Non-blocking ESP32-CAM MJPEG / snapshot stream reader supporting bare IP input.
+
+    Automatically probes common ESP32-CAM firmware endpoints:
+      - http://<ip>:81/stream (Arduino CameraWebServer default)
+      - http://<ip>/stream
+      - http://<ip>/mjpeg/1
+      - http://<ip>/video
+      - http://<ip>/capture | /cam-hi.jpg | /jpg (JPEG polling fallback)
+    """
+
+    def __init__(self, ip_or_url: str, timeout: float = 5.0) -> None:
+        self.raw_spec = ip_or_url.strip()
+        if self.raw_spec.lower().startswith("esp32:"):
+            self.raw_spec = self.raw_spec.split(":", 1)[1].strip()
+        self.timeout = timeout
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._latest_frame: np.ndarray | None = None
+        self.active_url: str = self._build_candidates()[0]
+        self._thread = threading.Thread(target=self._reader_loop, daemon=True)
+        self._thread.start()
+
+    def _build_candidates(self) -> list[str]:
+        s = self.raw_spec
+        if s.lower().startswith(("http://", "https://")):
+            # If user passed full URL with path (e.g. http://192.168.1.45:81/stream), try it first
+            if "/" in s.split("://", 1)[1]:
+                return [s]
+            base = s.rstrip("/")
+        else:
+            base = f"http://{s.rstrip('/')}"
+
+        # Strip :port when building :81 fallback if no explicit path was given
+        host_port = base.split("://", 1)[1]
+        if ":" in host_port:
+            return [
+                f"{base}/stream",
+                f"{base}/mjpeg/1",
+                f"{base}/video",
+                f"{base}/capture",
+                f"{base}/jpg",
+            ]
+        return [
+            f"{base}:81/stream",
+            f"{base}/stream",
+            f"{base}/mjpeg/1",
+            f"{base}/video",
+            f"{base}/capture",
+            f"{base}/cam-hi.jpg",
+            f"{base}/jpg",
+        ]
+
+    def _stream_mjpeg(self, url: str) -> bool:
+        """Read continuous MJPEG stream and decode latest JPEG frames by SOI/EOI markers."""
+        with requests.get(url, stream=True, timeout=(3.0, 6.0)) as resp:
+            if resp.status_code != 200:
+                return False
+            ctype = resp.headers.get("Content-Type", "").lower()
+            if "image/jpeg" in ctype and "multipart" not in ctype:
+                # Single-frame JPEG endpoint
+                arr = np.frombuffer(resp.content, dtype=np.uint8)
+                frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if frame is not None:
+                    with self._lock:
+                        self._latest_frame = frame
+                    self.active_url = url
+                    return True
+                return False
+
+            buf = bytearray()
+            got_any = False
+            for chunk in resp.iter_content(chunk_size=8192):
+                if self._stop.is_set():
+                    return True
+                if not chunk:
+                    continue
+                buf.extend(chunk)
+                # Keep only latest complete JPEG frame in buffer to minimize lag
+                while True:
+                    soi = buf.find(b"\xff\xd8")
+                    if soi == -1:
+                        if len(buf) > 65536:
+                            del buf[:-2]
+                        break
+                    eoi = buf.find(b"\xff\xd9", soi + 2)
+                    if eoi == -1:
+                        if soi > 0:
+                            del buf[:soi]
+                        break
+                    jpg_bytes = bytes(buf[soi : eoi + 2])
+                    del buf[: eoi + 2]
+                    arr = np.frombuffer(jpg_bytes, dtype=np.uint8)
+                    frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                    if frame is not None:
+                        with self._lock:
+                            self._latest_frame = frame
+                        self.active_url = url
+                        got_any = True
+            return got_any
+
+    def _poll_snapshot(self, url: str) -> bool:
+        """Poll a single-image snapshot URL continuously while stream is active."""
+        ok_once = False
+        while not self._stop.is_set():
+            resp = requests.get(url, timeout=3.0)
+            if resp.status_code != 200:
+                return ok_once
+            arr = np.frombuffer(resp.content, dtype=np.uint8)
+            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if frame is None:
+                return ok_once
+            with self._lock:
+                self._latest_frame = frame
+            self.active_url = url
+            ok_once = True
+            time.sleep(0.03)
+        return ok_once
+
+    def _reader_loop(self) -> None:
+        candidates = self._build_candidates()
+        while not self._stop.is_set():
+            connected = False
+            for url in candidates:
+                if self._stop.is_set():
+                    break
+                try:
+                    logger.info("Connecting to ESP32-CAM endpoint: %s", url)
+                    if url.endswith(("/capture", "/cam-hi.jpg", "/jpg")):
+                        connected = self._poll_snapshot(url)
+                    else:
+                        connected = self._stream_mjpeg(url)
+                    if connected:
+                        break
+                except Exception as exc:
+                    logger.debug("ESP32-CAM probe failed for %s: %s", url, exc)
+            if not connected:
+                logger.warning("Waiting for ESP32-CAM at %s; retrying in 2s...", self.raw_spec)
+                time.sleep(2.0)
+
+    def read(self) -> tuple[bool, np.ndarray | None]:
+        with self._lock:
+            if self._latest_frame is None:
+                return False, None
+            return True, self._latest_frame.copy()
+
+    def isOpened(self) -> bool:
+        return not self._stop.is_set()
+
+    def release(self) -> None:
+        self._stop.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=2.0)
+
+
 class FeedController:
     """Thread-safe inference loop and state manager for the dashboard."""
 
@@ -145,6 +316,7 @@ class FeedController:
         self._current_frame_label = "--"
 
         self._latest_jpeg: bytes | None = None
+        self._frame_seq: int = 0
         self._latest_annotated: np.ndarray | None = None
         self._detections: list[dict[str, Any]] = []
         self._fps = 0.0
@@ -169,7 +341,7 @@ class FeedController:
                 self._cap.release()
                 self._cap = None
 
-    def _resolve_source_path(self, source: str) -> tuple[str, Path | int]:
+    def _resolve_source_path(self, source: str) -> tuple[str, Path | int | str]:
         s = source.strip()
         if s.lower() in {"test", "demo"}:
             return "folder", self.project_root / "dataset" / "test" / "images"
@@ -179,6 +351,10 @@ class FeedController:
             return "camera", int(s)
         if s.lower().startswith("webcam:"):
             return "camera", int(s.split(":", 1)[1])
+        if is_ip_or_url(s):
+            if s.lower().startswith("rtsp://"):
+                return "video", s
+            return "esp32", s
         p = Path(s)
         if not p.is_absolute():
             p = self.project_root / p
@@ -203,11 +379,21 @@ class FeedController:
         self._last_slide_time = 0.0
 
         if mode == "camera":
-            cap = cv2.VideoCapture(int(target))
+            idx = int(target)
+            if platform.system() == "Windows":
+                cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+                if not cap.isOpened():
+                    cap.release()
+                    cap = cv2.VideoCapture(idx)
+            else:
+                cap = cv2.VideoCapture(idx)
             if not cap.isOpened():
                 raise RuntimeError(f"Cannot open camera index {target}")
             self._cap = cap
             self._current_frame_label = f"Camera {target}"
+        elif mode == "esp32":
+            self._cap = ESP32CamCapture(str(target))
+            self._current_frame_label = f"ESP32-CAM ({target})"
         elif mode == "video":
             cap = cv2.VideoCapture(str(target))
             if not cap.isOpened():
@@ -231,7 +417,7 @@ class FeedController:
         logger.info("Feed source opened: mode=%s, source=%s", mode, source)
 
     def _grab_next_frame(self) -> tuple[np.ndarray | None, str]:
-        if self._source_mode in {"camera", "video"} and self._cap is not None:
+        if self._source_mode in {"camera", "video", "esp32"} and self._cap is not None:
             ret, frame = self._cap.read()
             if not ret and self._source_mode == "video":
                 # Loop video cleanly
@@ -239,11 +425,12 @@ class FeedController:
                 ret, frame = self._cap.read()
             if not ret:
                 return None, self._current_frame_label
-            label = (
-                f"Cam Frame #{self._frames_processed + 1}"
-                if self._source_mode == "camera"
-                else f"{Path(self.source_spec).name} #{int(self._cap.get(cv2.CAP_PROP_POS_FRAMES))}"
-            )
+            if self._source_mode == "camera":
+                label = f"Cam Frame #{self._frames_processed + 1}"
+            elif self._source_mode == "esp32":
+                label = f"ESP32 #{self._frames_processed + 1}"
+            else:
+                label = f"{Path(self.source_spec).name} #{int(self._cap.get(cv2.CAP_PROP_POS_FRAMES))}"
             return frame, label
 
         if self._source_mode in {"image", "folder"} and self._image_list:
@@ -313,6 +500,7 @@ class FeedController:
                 ok, jpg = cv2.imencode(".jpg", vis, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
                 if ok:
                     self._latest_jpeg = jpg.tobytes()
+                    self._frame_seq += 1
                 fps_snap = self._fps
 
             self.on_frame_processed(label, detections, fps_snap, dt_ms)
@@ -334,6 +522,10 @@ class FeedController:
     def get_latest_jpeg(self) -> bytes | None:
         with self._lock:
             return self._latest_jpeg
+
+    def get_latest_jpeg_with_seq(self) -> tuple[bytes | None, int]:
+        with self._lock:
+            return self._latest_jpeg, self._frame_seq
 
     def get_stats(self) -> dict[str, Any]:
         models_dir = self.project_root / "models"
@@ -439,23 +631,41 @@ def make_handler(controller: FeedController, html_bytes: bytes) -> type[BaseHTTP
                 self._send_json(controller.get_stats())
                 return
 
-            if self.path == "/video_feed":
+            if self.path.startswith("/frame.jpg"):
+                jpg = controller.get_latest_jpeg()
+                if jpg is None:
+                    self.send_response(HTTPStatus.SERVICE_UNAVAILABLE)
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(jpg)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(jpg)
+                self.wfile.flush()
+                return
+
+            if self.path.startswith("/video_feed"):
                 self.send_response(HTTPStatus.OK)
                 self.send_header(
                     "Content-Type", "multipart/x-mixed-replace; boundary=frame"
                 )
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                last_seq = -1
                 try:
                     while True:
-                        jpg = controller.get_latest_jpeg()
-                        if jpg is not None:
+                        jpg, seq = controller.get_latest_jpeg_with_seq()
+                        if jpg is not None and seq != last_seq:
+                            last_seq = seq
                             self.wfile.write(b"--frame\r\n")
                             self.wfile.write(b"Content-Type: image/jpeg\r\n")
                             self.wfile.write(f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii"))
                             self.wfile.write(jpg)
                             self.wfile.write(b"\r\n")
-                        time.sleep(0.05)
+                            self.wfile.flush()
+                        time.sleep(0.03)
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     return
 

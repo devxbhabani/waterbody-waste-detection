@@ -376,7 +376,7 @@ class TelemetryFeedController(FeedController):
 
 
 def make_handler(
-    controller: TelemetryFeedController, html_bytes: bytes
+    controller: TelemetryFeedController, html_bytes: bytes, static_dir: Path
 ) -> type[BaseHTTPRequestHandler]:
     """Build HTTP request handler for Dashboard 2."""
 
@@ -394,7 +394,9 @@ def make_handler(
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            if self.path in {"/", "/index.html"}:
+            req_path = self.path.split("?", 1)[0]
+
+            if req_path in {"/", "/index.html"}:
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html_bytes)))
@@ -402,27 +404,62 @@ def make_handler(
                 self.wfile.write(html_bytes)
                 return
 
-            if self.path == "/api/stats":
+            if req_path.startswith("/static/"):
+                rel = req_path[len("/static/"):]
+                target = (static_dir / rel).resolve()
+                if str(target).startswith(str(static_dir.resolve())) and target.is_file():
+                    ctype = "application/javascript" if target.suffix == ".js" else (
+                        "text/css" if target.suffix == ".css" else "application/octet-stream"
+                    )
+                    data = target.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                self._send_json({"error": "Asset not found"}, status=HTTPStatus.NOT_FOUND)
+                return
+
+            if req_path == "/api/stats":
                 self._send_json(controller.get_stats())
                 return
 
-            if self.path == "/video_feed":
+            if req_path == "/frame.jpg":
+                jpg = controller.get_latest_jpeg()
+                if jpg is None:
+                    self.send_response(HTTPStatus.SERVICE_UNAVAILABLE)
+                    self.end_headers()
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(jpg)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(jpg)
+                self.wfile.flush()
+                return
+
+            if req_path == "/video_feed":
                 self.send_response(HTTPStatus.OK)
                 self.send_header(
                     "Content-Type", "multipart/x-mixed-replace; boundary=frame"
                 )
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                last_seq = -1
                 try:
                     while True:
-                        jpg = controller.get_latest_jpeg()
-                        if jpg is not None:
+                        jpg, seq = controller.get_latest_jpeg_with_seq()
+                        if jpg is not None and seq != last_seq:
+                            last_seq = seq
                             self.wfile.write(b"--frame\r\n")
                             self.wfile.write(b"Content-Type: image/jpeg\r\n")
                             self.wfile.write(f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii"))
                             self.wfile.write(jpg)
                             self.wfile.write(b"\r\n")
-                        time.sleep(0.05)
+                            self.wfile.flush()
+                        time.sleep(0.03)
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     return
 
@@ -459,7 +496,18 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run AquaWatch Dashboard 2 (White & Green Fleet + AI Monitor)."
     )
-    parser.add_argument("--source", type=str, default="test", help="Feed source ('0', 'test', video, folder)")
+    parser.add_argument(
+        "--source",
+        type=str,
+        default="test",
+        help="Feed source ('cam'/'0', 'demo'/'test', ESP32 IP, video, or folder)",
+    )
+    parser.add_argument(
+        "--esp32-ip",
+        type=str,
+        default="",
+        help="ESP32-CAM IP address or stream URL (e.g. 192.168.1.45)",
+    )
     parser.add_argument("--weights", type=Path, default=None, help="Path to .pt or .onnx weights")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Bind host (0.0.0.0 for LAN/Pi 5)")
     parser.add_argument("--port", type=int, default=8051, help="HTTP server port (default: 8051)")
@@ -505,9 +553,12 @@ def main() -> int:
     weights_path = resolve_default_weights(project_root, args.weights)
     html_bytes = html_path.read_bytes()
 
+    source_spec = f"esp32:{args.esp32_ip.strip()}" if args.esp32_ip.strip() else args.source
+    static_dir = Path(__file__).resolve().parent / "static"
+
     controller = TelemetryFeedController(
         project_root=project_root,
-        source=args.source,
+        source=source_spec,
         weights_path=weights_path,
         imgsz=args.imgsz,
         conf=args.conf,
@@ -522,7 +573,9 @@ def main() -> int:
     )
     controller.start()
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(controller, html_bytes))
+    server = ThreadingHTTPServer(
+        (args.host, args.port), make_handler(controller, html_bytes, static_dir)
+    )
     display_host = "localhost" if args.host == "0.0.0.0" else args.host
     logger.info(
         "AquaWatch Dashboard 2 live at http://%s:%d (bound %s:%d)",
